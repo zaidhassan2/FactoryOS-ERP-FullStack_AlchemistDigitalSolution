@@ -9,15 +9,23 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.22",
     "@react-three/drei": "^10.0.0",
     "@react-three/fiber": "^9.0.0",
     "@react-three/postprocessing": "^3.0.4",
+    "@tanstack/react-query": "^5.108.9",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
     "lucide-react": "^0.475.0",
     "next": "^15.2.0",
     "postprocessing": "^6.36.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "three": "^0.174.0"
+    "react-hook-form": "^7.94.0",
+    "recharts": "^3.11.3",
+    "sonner": "^2.0.8",
+    "three": "^0.174.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
