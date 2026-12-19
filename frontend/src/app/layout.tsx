@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Outfit } from "next/font/google";
+import { AppProviders } from "@/components/providers/AppProviders";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -28,9 +29,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={outfit.variable}>
+    <html lang="en" className={outfit.variable} data-scroll-behavior="smooth">
       <body className="font-sans text-[#1A1A1A] antialiased selection:bg-[#FF4B1F]/20 selection:text-[#1A1A1A]">
-        {children}
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );

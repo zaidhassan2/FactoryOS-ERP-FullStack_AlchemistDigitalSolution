@@ -1,6 +1,6 @@
 # FactoryOS Image Slots
 
-This document mirrors `frontend/src/data/imageSlots.ts`. No real image, stock photo, illustration, or logo file is shipped in this pass. Every slot is rendered by `<ImageSlot id aspect />` with a neutral placeholder; when a real `src` is added to the registry entry, the component renders it with `next/image` (`object-cover`, `alt` from the registry).
+This document mirrors `frontend/src/data/imageSlots.ts`. No real image, stock photo, illustration, or logo file is shipped in this pass. Slots are rendered by `<ImageSlot id aspect />` (or by `BrandLogo`/`UserAvatar`, which read the same registry entries) with a neutral placeholder; when a real `src` is added to the registry entry, the component renders it with `next/image` (`object-cover`, `alt` from the registry).
 
 Image slots are allowed only in the places listed here. Do not add a slot to a section whose only purpose is to show an image.
 
@@ -23,6 +23,15 @@ Image slots are allowed only in the places listed here. Do not add a slot to a s
 
 - All logo usage goes through one `<BrandLogo variant="full|mark" tone="light|dark">` component. For now it renders the current inline SVG mark; supplying `brand-logo-full` / `brand-logo-mark` sources later is a one-file swap in `BrandLogo` plus the registry.
 - **Favicon**: the app metadata icon slot is `frontend/src/app/icon.svg` (currently the inline FactoryOS mark, not a raster image). When the final brand files are delivered, replace `src/app/icon.svg` (or add `src/app/icon.png` at 512 x 512) as a single-file update. It is an app metadata asset rather than an `<ImageSlot>` and therefore is not part of `IMAGE_SLOTS`.
+
+## Implementation notes (Phase 1)
+
+- **Registry**: `frontend/src/data/imageSlots.ts` is the single source of truth (`IMAGE_SLOTS`, `getImageSlot`, `ImageSlotId`). Every entry currently has `src: null`; no real images, stock photos, illustrations, or logo files are shipped (the app metadata favicon `frontend/src/app/icon.svg` is the only SVG asset).
+- **`<ImageSlot id aspect? className? sizes? />`**: while `src` is `null`, renders a neutral bordered placeholder with `role="img"` and the registry alt text as `aria-label`; in development it also shows `Image slot: {id}` so missing slots are obvious, while production hides that label. Once `src` is set, it automatically renders `next/image` with `fill`, `object-cover`, the documented `sizes`, and the registry alt. The `aspect` prop can override the registry ratio for a specific layout.
+- **`<BrandLogo variant="full|mark" tone="light|dark" size="sm|md|lg" href? />`**: the only logo renderer in the app. It reads `brand-logo-full` / `brand-logo-mark`; while those `src` values are `null` it draws the inline three-stroke FactoryOS mark (plus the wordmark for `full`). `href` defaults to `/` and `href={null}` renders a non-link span (used on `/dev/kit`). Setting the registry `src` swaps in `next/image` automatically with alt `FactoryOS`. Used by the landing `Navbar`/`Footer`, login, app sidebar/collapsed mobile drawer, and error frames. The legacy `src/components/Logo.tsx` was removed.
+- **`<UserAvatar name size? />`**: reads `user-avatar`. When that slot has a `src`, it renders the image via `<ImageSlot>` as a rounded avatar; while `src` is `null`, it falls back to initials from `getInitials(name)` in an `aria-hidden` circular badge. Used in the app shell user menu, mobile drawer, and `/account` header.
+- **Page placement**: `login-visual` is rendered by `LoginForm` inside the right-hand `<aside className="hidden ... lg:flex">`, so it is hidden below the `lg` breakpoint (including 360px mobile). `EmptyState` always renders `empty-generic` at `1:1`; `ErrorPageView` renders `error-403`, `error-404`, or `error-500` at `4:3` inside the error frames that also render `BrandLogo`.
+- **Dev showcase**: `/dev/kit` displays `BrandLogo` variants/sizes/tones and an `ImageSlot` example alongside the rest of the shared UI kit; it is unavailable in production.
 
 ## Rules for adding real assets later
 

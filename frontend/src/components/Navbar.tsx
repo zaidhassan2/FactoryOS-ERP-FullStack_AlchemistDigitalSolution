@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
-import { Logo } from "./Logo";
+import { BrandLogo } from "./BrandLogo";
 import { NAV_ITEMS } from "@/data/content";
 
 export function Navbar() {
@@ -15,7 +15,7 @@ export function Navbar() {
         aria-label="Primary navigation"
         className="mx-auto flex max-w-[1200px] items-center justify-between gap-4"
       >
-        <Logo className="shrink-0" />
+        <BrandLogo variant="full" tone="dark" className="shrink-0" />
 
         <div className="hidden items-center gap-1 rounded-full border border-white/90 bg-white/95 px-3 py-2 shadow-[0_12px_28px_-16px_rgba(26,26,26,0.16)] backdrop-blur-md md:flex">
           {NAV_ITEMS.map((item) => (

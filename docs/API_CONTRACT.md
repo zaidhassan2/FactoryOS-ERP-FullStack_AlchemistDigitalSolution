@@ -1,12 +1,12 @@
 # FactoryOS API Contract
 
-This is the frontend-to-backend contract. The UI only ever calls these endpoints through `frontend/src/lib/api.ts` (planned Phase 1) and typed service functions in `frontend/src/services/*`. Until the backend exists, the mock adapter in `frontend/src/mocks` implements the same shapes and rules.
+This is the frontend-to-backend contract. The UI only ever calls these endpoints through `frontend/src/lib/api.ts` (implemented in Phase 1) and typed service functions in `frontend/src/services/*`. Until the backend exists, the mock adapter in `frontend/src/mocks` implements the Phase 1 auth, session, CSRF, and account endpoints plus the dev-only mock controls; feature endpoints are added to the mock adapter alongside their phases.
 
 ## Conventions
 
 - **Base URL**: `NEXT_PUBLIC_API_URL` (default `http://localhost:4000`). All requests use `credentials: "include"`.
-- **Auth**: password login issues an `httpOnly`, `Secure`, `SameSite=Lax` session cookie. No tokens are ever stored in `localStorage`, `sessionStorage`, or JS-readable cookies.
-- **CSRF**: `GET /auth/csrf` returns a token kept in memory by the API client; every `POST`, `PUT`, `PATCH`, `DELETE` sends it as `X-CSRF-Token`. A missing/invalid token returns `403 CSRF_INVALID`.
+- **Auth**: password login issues an `httpOnly`, `Secure`, `SameSite=Lax`, `Path=/` session cookie named `factoryos_session` (8 hour max age, matching `SESSION_MAX_AGE_SECONDS`). In real mode no tokens are stored in `localStorage`, `sessionStorage`, or JS-readable cookies. Mock mode uses a dev-only signed cookie instead (see Mock adapter behavior); mocks never run in production.
+- **CSRF**: `GET /auth/csrf` (also returned by `GET /auth/session`) returns a token kept in memory by the API client; every `POST`, `PUT`, `PATCH`, `DELETE` sends it as `X-CSRF-Token`. A missing/invalid token returns `403 CSRF_INVALID`; the client refreshes the token and retries once before surfacing an error.
 - **Roles** (role keys): `worker`, `supervisor`, `qc_inspector`, `inventory_manager`, `dept_head`, `plant_manager`, `admin`. `admin` may call every route. The backend derives actor id and role from the session; clients never send `actor_id` or `role` for themselves.
 - **Dates**: ISO 8601 UTC strings on the wire (e.g. `2026-12-19T08:30:00.000Z`); date-only filters use `YYYY-MM-DD` interpreted in the plant timezone (default `Asia/Karachi`). UI displays in the user's local timezone with `date-fns`.
 - **Pagination envelope** (all list endpoints unless noted):
@@ -31,12 +31,21 @@ This is the frontend-to-backend contract. The UI only ever calls these endpoints
   }
   ```
   Standard codes: `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `CSRF_INVALID` (403), `NOT_FOUND` (404), `VALIDATION_ERROR` (422), `CONFLICT` (409), `RATE_LIMITED` (429), `INTERNAL` (500).
-- **401 handling**: the client redirects to `/login?reason=expired` with a toast. **403 handling**: shows the Forbidden state; never silently hides data. **Login 401** always returns the generic message `Invalid email or password`.
+- **401 handling**: an API 401 redirects to `/login?reason=expired` with a toast, except login attempts (handled inline with the generic error) and `/auth/csrf`. **403 handling**: a non-CSRF 403 sends an authenticated user to `/forbidden`; never silently hides data. **Login 401** always returns the generic message `Invalid email or password`.
 - **Allowed roles** below include `admin` implicitly for every authenticated endpoint unless stated otherwise.
 
 ## Schema addition
 
 - `users.must_change_password` (boolean, default `true` for admin-created accounts). Returned on `/auth/session` and `/users/{id}`. When true, the post-login flow forces `/account` to change the password before any other route is usable; `POST /auth/change-password` sets it to `false`.
+
+## Session and route protection
+
+- Public routes are `/` and `/login`; every other known app route requires a session. Unauthenticated requests redirect to `/login?next=<path+query>`, and login returns there after success only if the signed-in role can access it; otherwise login lands on the role home.
+- Role home mapping: `worker` -> `/worker`, `supervisor` -> `/supervisor`, `qc_inspector` -> `/qc`, `inventory_manager` -> `/inventory`, `dept_head` -> `/department`, `plant_manager` -> `/plant`, `admin` -> `/admin`. `/dashboard` redirects to the authenticated user's role home.
+- Middleware (`frontend/src/middleware.ts`) enforces route access centrally using `frontend/src/lib/rbac.ts`. In real mode it calls `GET /auth/session` server-side, forwarding the incoming cookie headers; in mock mode it verifies the dev session token. Denied known routes redirect to `/forbidden`. Admin can access every authenticated route. The backend must enforce the same rules on every endpoint.
+- When `must_change_password = true`, login resolves to `/account?force=1`, and middleware redirects any other authenticated route to `/account?force=1` until `POST /auth/change-password` succeeds and refreshes the session flag. On success the client updates the cached session and continues to the role home.
+- Unknown paths are not auth-intercepted and fall through to the 404 page. `/dev/kit` calls `notFound()` in production once a session reaches it.
+- Login banner query values supported on `/login`: `reason=expired` and `reason=forbidden`.
 
 ## Validation rules (client Zod mirrors, server enforces)
 
@@ -86,16 +95,16 @@ This is the frontend-to-backend contract. The UI only ever calls these endpoints
 Allowed roles: any authenticated (401 if no session). Response: `{ "user": SessionUser, "csrf_token": string }`. Used by middleware, app shell, guards, `/account`, `/dashboard`.
 
 #### `POST /auth/login`
-Allowed roles: public. Request: `{ "email": string, "password": string }`. Validation: email format, password non-empty <=128. Response `200`: `{ "user": SessionUser }` and sets `Set-Cookie: session=...; HttpOnly; Secure; SameSite=Lax; Path=/`. Errors: `401` generic `Invalid email or password` (no enumeration, same timing/message for unknown email or wrong password); `429 RATE_LIMITED` with message `Too many attempts. Try again in a few minutes.`; `403` if user inactive (still generic message to avoid enumeration? Return generic 401; document that inactive accounts receive the generic message).
+Allowed roles: public. Request: `{ "email": string, "password": string }`. Validation: email format, password non-empty <=128. Response `200`: `{ "user": SessionUser }` and sets `Set-Cookie: factoryos_session=<opaque>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=28800`. Mock mode sets the dev-only `factoryos_mock_session` cookie instead (see Mock adapter behavior). Errors: `401 INVALID_CREDENTIALS` generic `Invalid email or password` (no enumeration; unknown email, wrong password, and inactive account all receive the same message); `422 VALIDATION_ERROR` for malformed input; `429 RATE_LIMITED` with message `Too many attempts. Try again in a few minutes.`
 
 #### `POST /auth/logout`
-Allowed roles: any authenticated. Request: none. Response `204`, clears session cookie.
+Allowed roles: any authenticated. Request: none. Response `204`, clears `factoryos_session` (mock: `factoryos_mock_session`).
 
 #### `GET /auth/csrf`
-Allowed roles: public/authenticated. Response `200`: `{ "csrf_token": string }`. Token kept in memory only.
+Allowed roles: public/authenticated. Response `200`: `{ "csrf_token": string }`. Token kept in memory only; the API client fetches it on mutation when missing and retries once after `CSRF_INVALID`.
 
 #### `POST /auth/change-password`
-Allowed roles: any authenticated (also used when `must_change_password = true`). Request: `{ "current_password": string, "new_password": string }`. Validation: password rules above; new password != current. Response `204`; sets `must_change_password = false`; invalidates other sessions. Errors: `401` if current password wrong (generic "Current password is incorrect"), `422` weak password.
+Allowed roles: any authenticated (also used when `must_change_password = true`). Request: `{ "current_password": string, "new_password": string }`. Validation: password rules above; new password must differ from current. Response `204`; sets `must_change_password = false`, refreshes the caller's session so the forced-change flag clears, and invalidates other sessions. Errors: `422 INVALID_CURRENT_PASSWORD` with `error.field_errors.current_password = "Current password is incorrect"` when the current password is wrong (401 is reserved for an expired/missing session); `422 VALIDATION_ERROR` for weak or unchanged passwords; `401 UNAUTHENTICATED` if not signed in.
 
 ### Organization read endpoints
 
@@ -380,8 +389,13 @@ Used by `/plant/reports` for on-screen table and CSV/PDF export.
 
 ## Mock adapter behavior (development only)
 
-- Enabled only when `NEXT_PUBLIC_USE_MOCKS=true` **and** `NODE_ENV !== "production"`. A build-time guard fails `next build` if mocks are enabled for a production build.
-- Stateful store persisted in `localStorage` in mock mode only, with realistic seed data: 15 users (1 CEO/admin, 1 plant_manager, 2 dept_head, 2 supervisor, 1 qc_inspector, 1 inventory_manager, 6 workers), 3 departments (Fabrication, Assembly, Packaging), production lines, SKUs, and batch codes like `BTC-2412-001`.
-- Implements pagination, sorting, filtering, scoping by role, validation, status transitions, audit rows, and the same error envelope as this contract.
-- Mock auth uses a development-only session cookie; a small "Dev: switch role / Reset demo data" control is shown in the app shell in mock mode only and is excluded from production builds.
-- End-to-end state carries across roles: order created by dept head -> visible to supervisor; worker submission -> supervisor review; approved log -> QC queue; QC-passed units -> inventory receiving; received stock -> Plant Manager and CEO overview totals.
+- **Activation**: enabled only when `NEXT_PUBLIC_USE_MOCKS=true` **and** `NODE_ENV !== "production"` (`frontend/src/lib/env.ts`). `frontend/next.config.ts` throws at build time if `NEXT_PUBLIC_USE_MOCKS=true` during a production build, so production never ships an active mock auth path or dev controls. Run locally with `NEXT_PUBLIC_USE_MOCKS=true npm run dev`; production builds must run without that flag.
+- **Stateful store**: persisted in `localStorage` under `factoryos_mock_db_v1` with seeded factory data: 15 users (1 admin/CEO, 1 plant_manager, 2 dept_head, 2 supervisors, 1 qc_inspector, 1 inventory_manager, 6 active workers, 1 inactive former worker), 3 departments (Fabrication, Assembly, Packaging), 3 production lines, 5 SKUs, inventory items, 3 production orders (`BTC-2612-001`, `ASM-2612-001`, `BTC-2611-004`), assignments, work logs, material requests, line issues, attendance records, and audit logs. All seeded active accounts use the demo password `FactoryOS#2026`.
+- **Mock auth**: login sets a dev-only signed cookie `factoryos_mock_session` (HMAC-signed token `{ sub, role, exp, mcp }` using Web Crypto; `SameSite=Lax`, `Path=/`, 8 hour max age, `Secure` on https) instead of the real `httpOnly` cookie because there is no server. This cookie is JS-readable by necessity; the exception is development-only and must not be carried into the real backend, which must issue the `httpOnly` `factoryos_session` cookie defined above. Middleware verifies the token signature and expiry; mock session checks also confirm the user is active, the role matches, and `must_change_password` matches the token's `mcp` claim. Logout, expiry, and reset clear or reissue the cookie.
+- **Mock CSRF**: `/auth/csrf` returns an in-memory per-run token; the API client keeps it in memory, sends `X-CSRF-Token` on mutations, and retries once after `CSRF_INVALID`.
+- **Mock dev controls**: the development-only "Dev: switch role / Reset demo data" control in the app shell calls these mock-only endpoints (not part of the real backend contract):
+  - `GET /dev/mock/accounts` (public in mock mode): returns `{ accounts: Array<{ role, label, full_name, email, password }>, total_users }` with one active seeded account per role; powers the `/login` "Development demo accounts" disclosure and form autofill.
+  - `POST /dev/mock/switch` (authenticated + CSRF): request `{ "role": RoleKey }`; reissues `factoryos_mock_session` for the first active seeded user of that role; response `{ "user": SessionUser }`; UI navigates to the role home.
+  - `POST /dev/mock/reset` (authenticated + CSRF): clears and reseeds the localStorage store, reissues a session for the same active user when possible, and returns `{ "user": SessionUser }`; the UI reloads the page.
+- **Mock auth implementation**: `/auth/login`, `/auth/session`, `/auth/logout`, `/auth/csrf`, and `/auth/change-password` mirror the real shapes, validation, generic login 401, `422 INVALID_CURRENT_PASSWORD`, forced-change flag flow, and `must_change_password` session refresh. Feature endpoints beyond Phase 1 are added to the mock adapter alongside their phases.
+- **Future feature mocks**: as later phases land, the mock adapter will implement pagination, sorting, filtering, role scoping, validation, status transitions, and audit rows with the same error envelope as this contract. End-to-end state will carry across roles: order created by dept head -> visible to supervisor; worker submission -> supervisor review; approved log -> QC queue; QC-passed units -> inventory receiving; received stock -> Plant Manager and CEO overview totals.

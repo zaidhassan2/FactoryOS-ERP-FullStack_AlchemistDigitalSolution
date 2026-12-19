@@ -2,20 +2,20 @@
 
 Scope: frontend only, built phase by phase. Status values: `todo`, `in progress`, `done`, `deferred`.
 
-`admin` has access to every authenticated route through the "All areas" group. "Backend dependency" names what the real API must enforce or supply; until then the route runs against the mock adapter (`NEXT_PUBLIC_USE_MOCKS=true`, development only).
+`admin` has access to every authenticated route through the "All areas" group. "Backend dependency" names what the real API must enforce or supply; until then Phase 1 auth/account runs against the mock adapter (`NEXT_PUBLIC_USE_MOCKS=true`, development only), and feature endpoints will be added to it with their phases.
 
 ## Routes
 
 | Route | Phase | Allowed roles | Status | Endpoints used | Backend dependency |
 | --- | --- | --- | --- | --- | --- |
 | `/` | Existing | public | done | none | none |
-| `/login` | 1 | public | todo | `POST /auth/login`, `GET /auth/csrf` | httpOnly cookie session, CSRF, 401 generic error, 429 rate limit |
-| `/forbidden` | 1 | authenticated | todo | `GET /auth/session` | 403 handling / role check |
-| `not-found` (404) | 1 | public | todo | none | none |
-| `error` (500) | 1 | public | todo | none | none |
-| `/dashboard` | 1 | all authenticated | todo | `GET /auth/session` | session role -> home redirect |
-| `/account` | 1 | all authenticated | todo | `GET /auth/session`, `POST /auth/change-password` | password policy, forced change via `must_change_password` |
-| `/dev/kit` | 1 | development only | todo | none | none (`notFound()` in production) |
+| `/login` | 1 | public | done | `POST /auth/login`, `GET /auth/csrf` (`GET /dev/mock/accounts` in mock mode) | httpOnly cookie session, CSRF, generic 401, 429 rate limit |
+| `/forbidden` | 1 | authenticated | done | none | middleware session and role guard redirects denied routes here |
+| `not-found` (404) | 1 | public | done | none | none |
+| `error` (500) | 1 | public | done | none | none |
+| `/dashboard` | 1 | all authenticated | done | `GET /auth/session` (client fallback; middleware redirects first) | session role -> role home redirect |
+| `/account` | 1 | all authenticated | done | `GET /auth/session`, `POST /auth/change-password` | password policy, forced change via `must_change_password` |
+| `/dev/kit` | 1 | development only | done | none | none (`notFound()` in production) |
 | `/orders` | 2 | admin, dept_head, supervisor (assigned), plant_manager (read-only) | todo | `GET /production-orders` | scoped listing, pagination/sort/filter |
 | `/orders/new` | 2 | admin, dept_head | todo | `GET /skus`, `GET /departments`, `GET /production-lines`, `GET /users`, `GET /production-orders/batch-preview`, `POST /production-orders` | server-generated batch code, role check |
 | `/orders/[id]` | 2 | admin, dept_head, supervisor (assigned), plant_manager (read-only) | todo | `GET /production-orders/{id}`, `GET /production-orders/{id}/work-logs`, `GET /production-orders/{id}/material-requests`, `GET /production-orders/{id}/qc-inspections`, `GET /production-orders/{id}/stock-movements`, `POST /production-orders/{id}/status` | status transition enforcement, role check |
@@ -46,10 +46,13 @@ Scope: frontend only, built phase by phase. Status values: `todo`, `in progress`
 
 `/orders` and `/orders/[id]` reuse the Phase 2 implementation for the department head (Phase 7) and admin "All areas" (Phase 9).
 
+Phase 1 adds minimal authenticated placeholder pages at every role home (`/worker`, `/supervisor`, `/qc`, `/inventory`, `/department`, `/plant`, `/admin`) so post-login redirects, `/dashboard`, and role guards are functional and testable; the real dashboards and all sub-routes remain `todo` for their phases.
+
 ## Phase log
 
 - **Phase 0 — Housekeeping: done.** README paths corrected to `frontend`, `.playwright-mcp/` ignored, `frontend/.env.example` added, dependencies installed with plain `npm install` (no peer-dependency workaround needed), tracking docs and image-slot registry created.
-- **Phases 1–10 — todo.**
+- **Phase 1 — Foundation: done.** Implemented the authenticated app shell, httpOnly cookie auth design with memory-only CSRF, middleware route protection and role guards (`src/lib/rbac.ts`), generic login errors and banners, forced first-login password change, `/dashboard` role-home redirect, `/forbidden`, 404/500 boundaries, `/account` profile and password change, and the development-only `/dev/kit` showcase. Added the shared UI kit (AppShell, PageHeader, StatCard, DataTable, FilterBar, Pagination, StatusBadge, EmptyState, ErrorState, skeletons, ConfirmDialog, Modal, Drawer, FormField/Input/Select/DateRangeFilter, ChartCard, ImageSlot, BrandLogo, UserAvatar, toast/query providers). Added the stateful localStorage mock adapter (`NEXT_PUBLIC_USE_MOCKS=true`, non-production only) with 15 seeded users, role demo accounts, dev role switch/reset controls, and a build-time guard that fails production builds if mocks are enabled. Added CSP/security headers. Verified lint, `tsc --noEmit`, production build, mock-enabled build failure, mock-mode flows at 360px and 1440px, all seven role logins/redirects and denied-route redirects, `/account` validation/change/forced flow, `/dev/kit` dialogs/drawers/charts, 404 and landing page, and production `/dev/kit` prerendered as 404 with no mocks.
+- **Phases 2–10 — todo.**
 
 ## Blocked / deferred
 

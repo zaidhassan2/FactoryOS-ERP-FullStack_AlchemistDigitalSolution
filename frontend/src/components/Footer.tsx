@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Logo } from "./Logo";
+import { BrandLogo } from "./BrandLogo";
 
 export function Footer() {
   return (
     <footer className="border-t border-[#1A1A1A]/10 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-        <Logo size="sm" />
+        <BrandLogo variant="full" tone="dark" size="sm" />
         <p className="text-xs font-light text-[#666157]">© 2026 FactoryOS</p>
         <Link
           href="/login"

@@ -49,8 +49,32 @@ body {
   outline-offset: 2px;
 }
 
+dialog::backdrop {
+  background: rgba(26, 26, 26, 0.42);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff;
+  }
+
+  .glass-card {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    border-color: #d8d2c4;
+  }
+
+  .print-hidden {
+    display: none !important;
   }
 }
