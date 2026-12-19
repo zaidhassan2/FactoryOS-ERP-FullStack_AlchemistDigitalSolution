@@ -1,4 +1,4 @@
-import type { RoleKey, Shift, LineIssueType, IssueSeverity, WorkLogWithRelations, UserWithRelations, AssignmentStatus, WorkLogStatus } from "@/types/domain";
+import type { RoleKey, Shift, LineIssueType, IssueSeverity, WorkLogWithRelations, UserWithRelations, AssignmentStatus, WorkLogStatus, QcResult, DefectReason, QcInspectionWithRelations } from "@/types/domain";
 
 export interface SessionUser extends UserWithRelations {
   home_route: string;
@@ -192,5 +192,74 @@ export interface AttendanceListQuery extends Record<string, string | number | bo
 
 export interface AttendanceListResponse extends Paginated<import("@/types/domain").AttendanceRecord> {
   summary?: { total_hours: number; total_break_minutes: number };
+}
+
+export interface QcSummaryResponse {
+  awaiting_inspection: number;
+  pass_rate_today: number | null;
+  defects_today: number;
+  inspected_today: number;
+}
+
+export interface QcQueueItem {
+  work_log_id: string;
+  production_order_id: string;
+  batch_code: string;
+  sku_id: string;
+  sku_name: string;
+  worker_name: string;
+  line_name: string;
+  approved_units: number;
+  approved_at: string;
+  target_quantity: number;
+}
+
+export type QcQueueResponse = Paginated<QcQueueItem>;
+
+export interface QcQueueDetailResponse {
+  work_log: WorkLogWithRelations;
+  order: import("@/types/domain").ProductionOrderWithRelations;
+  sku: import("@/types/domain").ProductSkuWithRelations;
+  already_inspected: boolean;
+  inspection?: QcInspectionWithRelations;
+}
+
+export interface CreateQcInspectionRequest {
+  work_log_id: string;
+  passed_units: number;
+  defective_units: number;
+  defect_reason?: DefectReason;
+  defect_notes?: string;
+  result: QcResult;
+  confirm?: boolean;
+}
+
+export interface QcInspectionListQuery extends Record<string, string | number | boolean | undefined> {
+  page?: number;
+  page_size?: number;
+  date_from?: string;
+  date_to?: string;
+  batch?: string;
+  inspector_id?: string;
+  result?: QcResult;
+  sort?: string;
+  order?: "asc" | "desc";
+}
+
+export interface QcDefectTrendResponse {
+  items: Array<{
+    date: string;
+    defective_units: number;
+    inspected_units: number;
+    defect_rate: number;
+  }>;
+}
+
+export interface QcTopDefectsResponse {
+  items: Array<{
+    defect_reason: string;
+    defective_units: number;
+    inspection_count: number;
+  }>;
 }
 

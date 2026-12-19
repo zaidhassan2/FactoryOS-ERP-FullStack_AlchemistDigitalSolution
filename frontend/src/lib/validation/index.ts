@@ -31,6 +31,12 @@ export {
   type ManualAttendancePayload,
 } from "@/lib/validation/worker";
 export {
+  createQcInspectionFormSchema,
+  createQcInspectionPayloadSchema,
+  type CreateQcInspectionFormValues,
+  type CreateQcInspectionPayload,
+} from "@/lib/validation/qc";
+export {
   cancelOrderSchema,
   createOrderFormSchema,
   createOrderPayloadSchema,

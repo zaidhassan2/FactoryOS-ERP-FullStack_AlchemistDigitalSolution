@@ -11,6 +11,7 @@ import {
   createLineIssuePayloadSchema,
   createMaterialRequestPayloadSchema,
   createOrderPayloadSchema,
+  createQcInspectionPayloadSchema,
   createWorkLogPayloadSchema,
   manualAttendancePayloadSchema,
   orderStatusPayloadSchema,
@@ -25,10 +26,17 @@ import type {
   CreateOrderRequest,
   AttendanceListResponse,
   CreateWorkLogRequest,
+  CreateQcInspectionRequest,
   LineSummaryResponse,
   LineTeamResponse,
   ManualAttendanceRequest,
   Paginated,
+  QcDefectTrendResponse,
+  QcQueueDetailResponse,
+  QcQueueItem,
+  QcQueueResponse,
+  QcSummaryResponse,
+  QcTopDefectsResponse,
   UpdateOrderStatusRequest,
   WorkerShiftResponse,
 } from "@/types/api";
@@ -1705,6 +1713,285 @@ function handleManualAttendance(context: FeatureRequestContext): MockHandlerResp
   return ok(record, 201);
 }
 
+function handleQcSummary(context: FeatureRequestContext): MockHandlerResponse {
+  const { db, user } = context;
+  if (!["qc_inspector", "admin", "plant_manager"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "You do not have access to QC summary.");
+  }
+  const date = queryValue(context.request, "date") ?? todayDateOnly();
+  const approvedLogs = db.work_and_output_logs.filter(
+    (log) => log.status === "approved" && !db.qc_inspections.some((inspection) => inspection.work_log_id === log.id)
+  );
+  const awaitingInspection = approvedLogs.length;
+  const todayInspections = db.qc_inspections.filter((inspection) => inspection.inspected_at.startsWith(date));
+  const inspectedToday = todayInspections.length;
+  const passedToday = todayInspections.filter((inspection) => inspection.result === "passed").length;
+  const passRateToday = inspectedToday > 0 ? passedToday / inspectedToday : null;
+  const defectsToday = todayInspections.reduce((sum, inspection) => sum + inspection.defective_units, 0);
+  const response: QcSummaryResponse = {
+    awaiting_inspection: awaitingInspection,
+    pass_rate_today: passRateToday,
+    defects_today: defectsToday,
+    inspected_today: inspectedToday,
+  };
+  return ok(response);
+}
+
+function handleQcQueue(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["qc_inspector", "admin", "plant_manager"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "You do not have access to the QC queue.");
+  }
+  const { page, pageSize } = parsePagination(request, 20);
+  const search = queryValue(request, "search");
+  const sort = queryValue(request, "sort") ?? "approved_at";
+  const order = queryValue(request, "order") ?? "desc";
+  let items: QcQueueItem[] = [];
+  const approvedLogs = db.work_and_output_logs.filter(
+    (log) => log.status === "approved" && !db.qc_inspections.some((inspection) => inspection.work_log_id === log.id)
+  );
+  for (const log of approvedLogs) {
+    const order = db.production_orders.find((item) => item.id === log.production_order_id);
+    const sku = db.products_skus.find((item) => item.id === log.sku_id);
+    const worker = db.users.find((item) => item.id === log.worker_id);
+    const line = db.production_lines.find((item) => item.id === log.line_id);
+    if (!order || !sku || !worker || !line) continue;
+    items.push({
+      work_log_id: log.id,
+      production_order_id: order.id,
+      batch_code: log.batch_code,
+      sku_id: sku.id,
+      sku_name: sku.name,
+      worker_name: worker.full_name,
+      line_name: line.name,
+      approved_units: log.units_completed,
+      approved_at: log.reviewed_at ?? log.submitted_at,
+      target_quantity: log.target_quantity,
+    });
+  }
+  if (search) {
+    const lower = search.toLowerCase();
+    items = items.filter((item) =>
+      item.batch_code.toLowerCase().includes(lower) ||
+      item.sku_name.toLowerCase().includes(lower) ||
+      item.worker_name.toLowerCase().includes(lower)
+    );
+  }
+  items.sort((a, b) => {
+    const aVal = sort === "batch_code" ? a.batch_code : sort === "worker_name" ? a.worker_name : a.approved_at;
+    const bVal = sort === "batch_code" ? b.batch_code : sort === "worker_name" ? b.worker_name : b.approved_at;
+    const comparison = String(aVal).localeCompare(String(bVal));
+    return order === "asc" ? comparison : -comparison;
+  });
+  const response: QcQueueResponse = paginate(items, page, pageSize);
+  return ok(response);
+}
+
+function handleQcQueueDetail(context: FeatureRequestContext, logId: string): MockHandlerResponse {
+  const { db, user } = context;
+  if (!["qc_inspector", "admin"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "You do not have access to QC queue details.");
+  }
+  const log = db.work_and_output_logs.find((item) => item.id === logId);
+  if (!log) return fail(404, "NOT_FOUND", "Work log not found.");
+  if (log.status !== "approved") return fail(409, "CONFLICT", "This work log is not approved for inspection.");
+  const existingInspection = db.qc_inspections.find((item) => item.work_log_id === logId);
+  const order = db.production_orders.find((item) => item.id === log.production_order_id);
+  const sku = db.products_skus.find((item) => item.id === log.sku_id);
+  if (!order || !sku) return fail(404, "NOT_FOUND", "Related order or SKU not found.");
+  const response: QcQueueDetailResponse = {
+    work_log: toWorkLogWithRelations(db, log),
+    order: toOrderWithRelations(db, order),
+    sku: toSkuWithRelations(db, sku),
+    already_inspected: Boolean(existingInspection),
+    inspection: existingInspection ? toQcInspectionWithRelations(db, existingInspection) : undefined,
+  };
+  return ok(response);
+}
+
+function handleCreateQcInspection(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["qc_inspector", "admin"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "Only QC inspectors and admins can create inspections.");
+  }
+  const parsed = createQcInspectionPayloadSchema.safeParse(request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const payload: CreateQcInspectionRequest = parsed.data;
+  const log = db.work_and_output_logs.find((item) => item.id === payload.work_log_id);
+  if (!log) return fail(404, "NOT_FOUND", "Work log not found.");
+  if (log.status !== "approved") return fail(409, "CONFLICT", "This work log is not approved for inspection.");
+  const existing = db.qc_inspections.find((item) => item.work_log_id === payload.work_log_id);
+  if (existing) return fail(409, "CONFLICT", "This work log has already been inspected.");
+  if (payload.passed_units + payload.defective_units > log.units_completed) {
+    return validationFail({ passed_units: "Passed plus defective units cannot exceed submitted units." });
+  }
+  const timestamp = new Date().toISOString();
+  const inspection: QcInspection = {
+    id: crypto.randomUUID(),
+    work_log_id: log.id,
+    production_order_id: log.production_order_id,
+    batch_code: log.batch_code,
+    sku_id: log.sku_id,
+    submitted_units: log.units_completed,
+    passed_units: payload.passed_units,
+    defective_units: payload.defective_units,
+    defect_reason: payload.defect_reason ?? null,
+    defect_notes: payload.defect_notes ?? null,
+    result: payload.result,
+    inspector_id: user.id,
+    inspected_at: timestamp,
+    received_into_stock: false,
+    created_at: timestamp,
+  };
+  db.qc_inspections.push(inspection);
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "qc.inspected",
+    table_name: "qc_inspections",
+    target_id: inspection.id,
+    details: { work_log_id: log.id, result: payload.result, passed_units: payload.passed_units, defective_units: payload.defective_units },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok(toQcInspectionWithRelations(db, inspection), 201);
+}
+
+function handleQcInspections(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["qc_inspector", "admin", "plant_manager", "dept_head", "supervisor", "inventory_manager"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "You do not have access to QC inspections.");
+  }
+  const { page, pageSize } = parsePagination(request, 20);
+  const dateFrom = queryValue(request, "date_from");
+  const dateTo = queryValue(request, "date_to");
+  const batch = queryValue(request, "batch");
+  const inspectorId = queryValue(request, "inspector_id");
+  const result = queryValue(request, "result");
+  const sort = queryValue(request, "sort") ?? "inspected_at";
+  const order = queryValue(request, "order") ?? "desc";
+  let rows = db.qc_inspections;
+  if (user.role === "dept_head") {
+    rows = rows.filter((item) => {
+      const order = db.production_orders.find((o) => o.id === item.production_order_id);
+      return order?.department_id === user.department_id;
+    });
+  }
+  if (user.role === "supervisor") {
+    rows = rows.filter((item) => {
+      const order = db.production_orders.find((o) => o.id === item.production_order_id);
+      return order?.line_id === user.line_id;
+    });
+  }
+  if (dateFrom) rows = rows.filter((item) => item.inspected_at.slice(0, 10) >= dateFrom);
+  if (dateTo) rows = rows.filter((item) => item.inspected_at.slice(0, 10) <= dateTo);
+  if (batch) rows = rows.filter((item) => includesInsensitive(item.batch_code, batch));
+  if (inspectorId) rows = rows.filter((item) => item.inspector_id === inspectorId);
+  if (result) rows = rows.filter((item) => item.result === result);
+  rows = rows.slice().sort((a, b) => {
+    const aVal = sort === "batch_code" ? a.batch_code : sort === "result" ? a.result : a.inspected_at;
+    const bVal = sort === "batch_code" ? b.batch_code : sort === "result" ? b.result : b.inspected_at;
+    const comparison = String(aVal).localeCompare(String(bVal));
+    return order === "asc" ? comparison : -comparison;
+  });
+  const items = rows.map((item) => toQcInspectionWithRelations(db, item));
+  return ok(paginate(items, page, pageSize));
+}
+
+function handleQcDefectTrend(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["qc_inspector", "admin", "plant_manager", "dept_head", "supervisor"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "You do not have access to defect trends.");
+  }
+  const dateFrom = queryValue(request, "date_from") ?? todayDateOnly();
+  const dateTo = queryValue(request, "date_to") ?? todayDateOnly();
+  const groupBy = queryValue(request, "group_by") ?? "day";
+  const departmentId = queryValue(request, "department_id");
+  const lineId = queryValue(request, "line_id");
+  let inspections = db.qc_inspections.filter((item) => {
+    const date = item.inspected_at.slice(0, 10);
+    return date >= dateFrom && date <= dateTo;
+  });
+  if (departmentId) {
+    inspections = inspections.filter((item) => {
+      const order = db.production_orders.find((o) => o.id === item.production_order_id);
+      return order?.department_id === departmentId;
+    });
+  }
+  if (lineId) {
+    inspections = inspections.filter((item) => {
+      const order = db.production_orders.find((o) => o.id === item.production_order_id);
+      return order?.line_id === lineId;
+    });
+  }
+  const grouped = new Map<string, { defective: number; inspected: number }>();
+  for (const inspection of inspections) {
+    const date = inspection.inspected_at.slice(0, 10);
+    const key = groupBy === "week" ? getWeekStart(date) : date;
+    const existing = grouped.get(key) ?? { defective: 0, inspected: 0 };
+    existing.defective += inspection.defective_units;
+    existing.inspected += inspection.submitted_units;
+    grouped.set(key, existing);
+  }
+  const items = Array.from(grouped.entries())
+    .map(([date, data]) => ({
+      date,
+      defective_units: data.defective,
+      inspected_units: data.inspected,
+      defect_rate: data.inspected > 0 ? data.defective / data.inspected : 0,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const response: QcDefectTrendResponse = { items };
+  return ok(response);
+}
+
+function getWeekStart(date: string): string {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  d.setDate(diff);
+  return d.toISOString().slice(0, 10);
+}
+
+function handleQcTopDefects(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["qc_inspector", "admin", "plant_manager", "dept_head"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "You do not have access to top defects.");
+  }
+  const dateFrom = queryValue(request, "date_from");
+  const dateTo = queryValue(request, "date_to");
+  const limit = Math.min(20, Math.max(1, parseInt(queryValue(request, "limit") ?? "5", 10)));
+  let inspections = db.qc_inspections.filter((item) => item.defective_units > 0 && item.defect_reason);
+  if (dateFrom) inspections = inspections.filter((item) => item.inspected_at.slice(0, 10) >= dateFrom);
+  if (dateTo) inspections = inspections.filter((item) => item.inspected_at.slice(0, 10) <= dateTo);
+  if (user.role === "dept_head") {
+    inspections = inspections.filter((item) => {
+      const order = db.production_orders.find((o) => o.id === item.production_order_id);
+      return order?.department_id === user.department_id;
+    });
+  }
+  const grouped = new Map<string, { defective: number; count: number }>();
+  for (const inspection of inspections) {
+    const reason = inspection.defect_reason!;
+    const existing = grouped.get(reason) ?? { defective: 0, count: 0 };
+    existing.defective += inspection.defective_units;
+    existing.count += 1;
+    grouped.set(reason, existing);
+  }
+  const items = Array.from(grouped.entries())
+    .map(([reason, data]) => ({
+      defect_reason: reason,
+      defective_units: data.defective,
+      inspection_count: data.count,
+    }))
+    .sort((a, b) => b.defective_units - a.defective_units)
+    .slice(0, limit);
+  const response: QcTopDefectsResponse = { items };
+  return ok(response);
+}
+
 function handleUsersList(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
   if (!USER_LIST_ROLES.includes(user.role)) {
@@ -1923,6 +2210,15 @@ export function handleFeatureRequest(
   if (method === "POST" && path === "/attendance/clock-out") return handleClockOut(context);
   if (method === "GET" && path === "/attendance/me") return handleMyAttendance(context);
   if (method === "POST" && path === "/attendance/me/manual") return handleManualAttendance(context);
+
+  if (method === "GET" && path === "/qc/summary") return handleQcSummary(context);
+  if (method === "GET" && path === "/qc/queue") return handleQcQueue(context);
+  const qcQueueMatch = path.match(/^\/qc\/queue\/([^/]+)$/);
+  if (method === "GET" && qcQueueMatch) return handleQcQueueDetail(context, decodePathSegment(qcQueueMatch[1]));
+  if (method === "POST" && path === "/qc/inspections") return handleCreateQcInspection(context);
+  if (method === "GET" && path === "/qc/inspections") return handleQcInspections(context);
+  if (method === "GET" && path === "/qc/defect-trend") return handleQcDefectTrend(context);
+  if (method === "GET" && path === "/qc/top-defects") return handleQcTopDefects(context);
 
   return fail(404, "NOT_FOUND", "This mock endpoint does not exist.");
 }
