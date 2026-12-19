@@ -37,6 +37,24 @@ export {
   type CreateQcInspectionPayload,
 } from "@/lib/validation/qc";
 export {
+  createDispatchLogFormSchema,
+  createDispatchLogPayloadSchema,
+  materialRequestIssueSchema,
+  materialRequestRejectSchema,
+  receiveFinishedGoodsFormSchema,
+  receiveFinishedGoodsPayloadSchema,
+  receiveSupplyFormSchema,
+  receiveSupplyPayloadSchema,
+  type CreateDispatchLogFormValues,
+  type CreateDispatchLogPayload,
+  type MaterialRequestIssuePayload,
+  type MaterialRequestRejectPayload,
+  type ReceiveFinishedGoodsFormValues,
+  type ReceiveFinishedGoodsPayload,
+  type ReceiveSupplyFormValues,
+  type ReceiveSupplyPayload,
+} from "@/lib/validation/inventory";
+export {
   cancelOrderSchema,
   createOrderFormSchema,
   createOrderPayloadSchema,

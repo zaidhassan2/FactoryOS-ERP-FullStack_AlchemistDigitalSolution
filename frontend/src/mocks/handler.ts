@@ -323,7 +323,11 @@ export async function handleMockRequest(
     path === "/attendance/me" ||
     path === "/attendance/me/manual" ||
     path.startsWith("/qc/") ||
-    path === "/qc/inspections";
+    path === "/qc/inspections" ||
+    path.startsWith("/inventory/") ||
+    path === "/inventory/items" ||
+    path === "/stock-movements" ||
+    path === "/dispatch-logs";
   if (isFeatureRoute) {
     const db = loadMockDatabase();
     const auth = await getAuthenticated(db);
