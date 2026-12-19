@@ -10,6 +10,7 @@ import type {
   ProductionAssignment,
   ProductionLine,
   ProductionOrder,
+  QcInspection,
   User,
   WorkAndOutputLog,
 } from "@/types/domain";
@@ -620,6 +621,46 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       reviewed_at: null,
       created_at: iso(addHours(now, -1)),
     },
+    {
+      id: uuid(703),
+      production_order_id: uuid(503),
+      assignment_id: null,
+      worker_id: uuid(9),
+      line_id: uuid(201),
+      sku_id: uuid(302),
+      batch_code: "BTC-2611-004",
+      work_date: dateOnly(addDays(now, -5)),
+      hours_worked: 8,
+      target_quantity: 80,
+      units_completed: 80,
+      notes: "Completed final batch for the November schedule.",
+      status: "approved",
+      rejection_reason: null,
+      submitted_at: iso(addDays(now, -5)),
+      reviewed_by: uuid(5),
+      reviewed_at: iso(addHours(addDays(now, -5), 2)),
+      created_at: iso(addDays(now, -5)),
+    },
+  ];
+
+  const qc_inspections: QcInspection[] = [
+    {
+      id: uuid(1201),
+      work_log_id: uuid(703),
+      production_order_id: uuid(503),
+      batch_code: "BTC-2611-004",
+      sku_id: uuid(302),
+      submitted_units: 80,
+      passed_units: 80,
+      defective_units: 0,
+      defect_reason: null,
+      defect_notes: null,
+      result: "passed",
+      inspector_id: uuid(7),
+      inspected_at: iso(addDays(now, -4)),
+      received_into_stock: false,
+      created_at: iso(addDays(now, -4)),
+    },
   ];
 
   const material_requests: MaterialRequest[] = [
@@ -722,6 +763,28 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       details: { units_completed: 42 },
       created_at: iso(addHours(now, -2)),
     },
+    {
+      id: uuid(1104),
+      actor_id: uuid(3),
+      actor_name: "Fatima Noor",
+      actor_role: "dept_head",
+      action: "order.created",
+      table_name: "production_orders",
+      target_id: uuid(503),
+      details: { batch_code: "BTC-2611-004", target_quantity: 80 },
+      created_at: iso(addDays(now, -12)),
+    },
+    {
+      id: uuid(1105),
+      actor_id: uuid(3),
+      actor_name: "Fatima Noor",
+      actor_role: "dept_head",
+      action: "order.completed",
+      table_name: "production_orders",
+      target_id: uuid(503),
+      details: { batch_code: "BTC-2611-004" },
+      created_at: iso(addDays(now, -4)),
+    },
   ];
 
   const passwords: Record<string, string> = {};
@@ -737,7 +800,7 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
     inventory_items,
     production_orders,
     work_and_output_logs,
-    qc_inspections: [],
+    qc_inspections,
     stock_movements: [],
     audit_logs,
     production_assignments,

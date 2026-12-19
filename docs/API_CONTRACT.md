@@ -181,6 +181,13 @@ Allowed roles: same as order detail. Query: pagination + `result`. Response: pag
 #### `GET /production-orders/{id}/stock-movements`
 Allowed roles: same as order detail. Query: pagination. Response: paginated `StockMovement[]` where reference_type in (`receiving`, `dispatch`, `material_request`) linked to the order's batch/requests.
 
+#### Phase 2 mock-mode notes
+
+- Mock order numbers use `PO-YYYY-NNNN` and batch codes use `<PREFIX>-<YYMM>-<NNN>` with the plant date (`Asia/Karachi`). Fabrication keeps the seeded `BTC` prefix to stay aligned with existing demo history; Assembly uses `ASM` and Packaging uses `PKG`.
+- Mock `POST /production-orders` validates the same field rules as the contract and additionally requires an active SKU/line/supervisor from the selected department. Validation failures return `422 VALIDATION_ERROR` with `field_errors`.
+- Mock `POST /production-orders/{id}/status` returns `409 CONFLICT` for terminal orders, when any `submitted` work log is awaiting review on completion, or when completion has no approved log units and no QC-passed units. Cancel reasons are trimmed to 5–500 characters and recorded in both the audit log and `status_history`.
+- `completed_quantity` on order responses sums approved work-log units; if a log has a QC inspection, only a `passed` inspection contributes its `passed_units`, and passed QC inspections not linked to an approved log also contribute. The mock seed includes an approved work log, passed QC inspection, and audit rows for completed order `503` so its detail history and nested tabs are coherent.
+
 ### Supervisor
 
 #### `GET /lines/{id}/summary`

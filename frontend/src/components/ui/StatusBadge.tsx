@@ -28,6 +28,8 @@ const STATUS_META: Record<string, BadgeMeta> = {
   issued: { tone: "sage", label: "Issued" },
   resolved: { tone: "sage", label: "Resolved" },
   active: { tone: "sage", label: "Active" },
+  in: { tone: "sage", label: "Stock in" },
+  out: { tone: "amber", label: "Stock out" },
   rework: { tone: "orange", label: "Rework" },
   hold_for_rework: { tone: "orange", label: "Rework" },
   rejected: { tone: "red", label: "Rejected" },
