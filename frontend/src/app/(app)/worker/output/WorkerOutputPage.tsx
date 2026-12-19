@@ -40,7 +40,7 @@ export function WorkerOutputPage() {
   const ordersQuery = useOrders({ page_size: 100 });
   const createWorkLog = useCreateWorkLog();
 
-  const { register, handleSubmit, reset, setError, watch, formState: { errors } } = useForm<CreateWorkLogFormValues>({
+  const { register, handleSubmit, reset, setError, setValue, watch, formState: { errors } } = useForm<CreateWorkLogFormValues>({
     resolver: zodResolver(createWorkLogFormSchema),
     defaultValues: {
       production_order_id: "",
@@ -65,8 +65,12 @@ export function WorkerOutputPage() {
   function onOrderChange(orderId: string) {
     const order = ordersQuery.data?.items.find((item) => item.id === orderId);
     if (order) {
+      setValue("sku_id", order.sku_id);
+      setValue("batch_code", order.batch_code);
+      setValue("target_quantity", String(order.target_quantity));
       setError("sku_id", {});
       setError("batch_code", {});
+      setError("target_quantity", {});
     }
   }
 
