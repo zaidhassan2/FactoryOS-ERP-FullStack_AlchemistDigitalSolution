@@ -1,4 +1,4 @@
-import type { RoleKey, Shift, LineIssueType, IssueSeverity, WorkLogWithRelations, UserWithRelations } from "@/types/domain";
+import type { RoleKey, Shift, LineIssueType, IssueSeverity, WorkLogWithRelations, UserWithRelations, AssignmentStatus, WorkLogStatus } from "@/types/domain";
 
 export interface SessionUser extends UserWithRelations {
   home_route: string;
@@ -130,3 +130,67 @@ export interface ResolveLineIssueRequest {
 export interface EscalateLineIssueRequest {
   note?: string;
 }
+
+export interface WorkerShiftResponse {
+  work_date: string;
+  shift: Shift | null;
+  clocked_in: boolean;
+  clock_in: string | null;
+  clock_out: string | null;
+  elapsed_minutes: number;
+  line_name: string | null;
+}
+
+export interface WorkerTaskQuery extends Record<string, string | number | boolean | undefined> {
+  page?: number;
+  page_size?: number;
+  status?: AssignmentStatus;
+}
+
+export interface WorkerSubmissionQuery extends Record<string, string | number | boolean | undefined> {
+  page?: number;
+  page_size?: number;
+  status?: WorkLogStatus;
+  date_from?: string;
+  date_to?: string;
+  sort?: string;
+  order?: "asc" | "desc";
+}
+
+export interface CreateWorkLogRequest {
+  production_order_id: string;
+  sku_id: string;
+  batch_code: string;
+  target_quantity: number;
+  units_completed: number;
+  hours_worked?: number;
+  work_date?: string;
+  notes?: string;
+}
+
+export interface ClockOutRequest {
+  break_minutes?: number;
+}
+
+export interface ManualAttendanceRequest {
+  work_date: string;
+  clock_in: string;
+  clock_out: string;
+  break_minutes: number;
+  notes?: string;
+}
+
+export interface AttendanceListQuery extends Record<string, string | number | boolean | undefined> {
+  page?: number;
+  page_size?: number;
+  date_from?: string;
+  date_to?: string;
+  sort?: string;
+  order?: "asc" | "desc";
+  include_summary?: boolean;
+}
+
+export interface AttendanceListResponse extends Paginated<import("@/types/domain").AttendanceRecord> {
+  summary?: { total_hours: number; total_break_minutes: number };
+}
+
