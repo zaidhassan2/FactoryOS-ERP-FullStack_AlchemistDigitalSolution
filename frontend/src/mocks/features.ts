@@ -6,10 +6,13 @@ import type {
 import { saveMockDatabase } from "@/mocks/store";
 import { isValidDateOnly, todayDateOnly } from "@/lib/dates";
 import {
+  clockOutPayloadSchema,
   createAssignmentPayloadSchema,
   createLineIssuePayloadSchema,
   createMaterialRequestPayloadSchema,
   createOrderPayloadSchema,
+  createWorkLogPayloadSchema,
+  manualAttendancePayloadSchema,
   orderStatusPayloadSchema,
   resolveLineIssuePayloadSchema,
   reviewWorkLogRejectSchema,
@@ -20,12 +23,17 @@ import type {
   CreateLineIssueRequest,
   CreateMaterialRequestRequest,
   CreateOrderRequest,
+  AttendanceListResponse,
+  CreateWorkLogRequest,
   LineSummaryResponse,
   LineTeamResponse,
+  ManualAttendanceRequest,
   Paginated,
   UpdateOrderStatusRequest,
+  WorkerShiftResponse,
 } from "@/types/api";
 import type {
+  AttendanceRecord,
   AuditLog,
   Department,
   DepartmentWithRelations,
@@ -1432,6 +1440,271 @@ function handleResolveLineIssue(context: FeatureRequestContext, id: string): Moc
   return ok(toLineIssueWithRelations(context.db, issue));
 }
 
+function handleWorkerShift(context: FeatureRequestContext): MockHandlerResponse {
+  const { db, user } = context;
+  const date = queryValue(context.request, "date") ?? todayDateOnly();
+  const attendance = db.attendance_records.find(
+    (record) => record.user_id === user.id && record.work_date === date
+  );
+  const line = user.line_id
+    ? db.production_lines.find((item) => item.id === user.line_id)
+    : undefined;
+  const clockIn = attendance?.clock_in ?? null;
+  const clockOut = attendance?.clock_out ?? null;
+  const elapsedMinutes = clockIn && !clockOut
+    ? Math.max(0, Math.floor((Date.now() - new Date(clockIn).getTime()) / 60000))
+    : 0;
+  const response: WorkerShiftResponse = {
+    work_date: date,
+    shift: user.shift,
+    clocked_in: Boolean(clockIn && !clockOut),
+    clock_in: clockIn,
+    clock_out: clockOut,
+    elapsed_minutes: elapsedMinutes,
+    line_name: line?.name ?? null,
+  };
+  return ok(response);
+}
+
+function handleWorkerTasks(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can view their tasks.");
+  const { page, pageSize } = parsePagination(request, 20);
+  const status = queryValue(request, "status");
+  let rows = db.production_assignments.filter((assignment) => assignment.worker_id === user.id);
+  if (status) rows = rows.filter((assignment) => assignment.status === status);
+  const items = rows.slice().sort((a, b) => b.assigned_at.localeCompare(a.assigned_at)).map((assignment) => toAssignmentWithRelations(db, assignment));
+  return ok(paginate(items, page, pageSize));
+}
+
+function handleCompleteTask(context: FeatureRequestContext, assignmentId: string): MockHandlerResponse {
+  const { db, user } = context;
+  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can complete tasks.");
+  const assignment = db.production_assignments.find((item) => item.id === assignmentId);
+  if (!assignment || assignment.worker_id !== user.id) return fail(404, "NOT_FOUND", "Assignment not found.");
+  if (assignment.status !== "assigned") return fail(409, "CONFLICT", "This assignment is already completed or cancelled.");
+  assignment.status = "done";
+  assignment.completed_at = new Date().toISOString();
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "assignment.completed",
+    table_name: "production_assignments",
+    target_id: assignment.id,
+    details: { order_id: assignment.production_order_id, unit_target: assignment.unit_target },
+    created_at: new Date().toISOString(),
+  });
+  saveMockDatabase(db);
+  return ok(toAssignmentWithRelations(db, assignment));
+}
+
+function handleWorkerSubmissions(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can view their submissions.");
+  const { page, pageSize } = parsePagination(request, 20);
+  const status = queryValue(request, "status");
+  const dateFrom = queryValue(request, "date_from");
+  const dateTo = queryValue(request, "date_to");
+  let rows = db.work_and_output_logs.filter((log) => log.worker_id === user.id);
+  if (status) rows = rows.filter((log) => log.status === status);
+  if (dateFrom) rows = rows.filter((log) => log.work_date >= dateFrom);
+  if (dateTo) rows = rows.filter((log) => log.work_date <= dateTo);
+  const items = sortBySubmittedAtDesc(rows).map((log) => {
+    const withRelations = toWorkLogWithRelations(db, log);
+    const inspection = db.qc_inspections.find((item) => item.work_log_id === log.id);
+    return { ...withRelations, qc_result: inspection?.result ?? null };
+  });
+  return ok(paginate(items, page, pageSize));
+}
+
+function handleCreateWorkLog(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can submit output.");
+  const parsed = createWorkLogPayloadSchema.safeParse(request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const payload: CreateWorkLogRequest = parsed.data;
+  const order = db.production_orders.find((item) => item.id === payload.production_order_id);
+  if (!order || order.status === "completed" || order.status === "cancelled") return validationFail({ production_order_id: "Choose an active production order." });
+  if (order.sku_id !== payload.sku_id) return validationFail({ sku_id: "SKU must match the production order." });
+  if (order.batch_code !== payload.batch_code) return validationFail({ batch_code: "Batch code must match the production order." });
+  const assignment = db.production_assignments.find(
+    (item) => item.production_order_id === order.id && item.worker_id === user.id && item.status === "assigned"
+  );
+  if (!assignment) return fail(403, "FORBIDDEN", "You are not assigned to this order.");
+  if (payload.units_completed > payload.target_quantity) return validationFail({ units_completed: "Units completed cannot exceed target quantity." });
+  const timestamp = new Date().toISOString();
+  const workDate = payload.work_date ?? todayDateOnly();
+  const log: WorkAndOutputLog = {
+    id: crypto.randomUUID(),
+    production_order_id: order.id,
+    assignment_id: assignment.id,
+    worker_id: user.id,
+    line_id: order.line_id,
+    sku_id: order.sku_id,
+    batch_code: order.batch_code,
+    work_date: workDate,
+    hours_worked: payload.hours_worked ?? 0,
+    target_quantity: payload.target_quantity,
+    units_completed: payload.units_completed,
+    notes: payload.notes ?? null,
+    status: "submitted",
+    rejection_reason: null,
+    submitted_at: timestamp,
+    reviewed_by: null,
+    reviewed_at: null,
+    created_at: timestamp,
+  };
+  db.work_and_output_logs.push(log);
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "work_log.submitted",
+    table_name: "work_and_output_logs",
+    target_id: log.id,
+    details: { order_number: order.order_number, batch_code: order.batch_code, units_completed: payload.units_completed },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok(toWorkLogWithRelations(db, log), 201);
+}
+
+function handleClockIn(context: FeatureRequestContext): MockHandlerResponse {
+  const { db, user } = context;
+  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can clock in.");
+  const today = todayDateOnly();
+  const existing = db.attendance_records.find((record) => record.user_id === user.id && record.work_date === today);
+  if (existing && !existing.clock_out) return fail(409, "CONFLICT", "You are already clocked in for today.");
+  const timestamp = new Date().toISOString();
+  const record: AttendanceRecord = {
+    id: crypto.randomUUID(),
+    user_id: user.id,
+    work_date: today,
+    clock_in: timestamp,
+    clock_out: null,
+    break_minutes: 0,
+    source: "clock",
+    notes: null,
+    created_at: timestamp,
+    updated_at: timestamp,
+  };
+  db.attendance_records.push(record);
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "attendance.clocked_in",
+    table_name: "attendance_records",
+    target_id: record.id,
+    details: { work_date: today },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok(record, 201);
+}
+
+function handleClockOut(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can clock out.");
+  const parsed = clockOutPayloadSchema.safeParse(request.body ?? {});
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const today = todayDateOnly();
+  const record = db.attendance_records.find((item) => item.user_id === user.id && item.work_date === today && !item.clock_out);
+  if (!record) return fail(409, "CONFLICT", "No open clock-in found for today.");
+  const timestamp = new Date().toISOString();
+  record.clock_out = timestamp;
+  record.break_minutes = parsed.data.break_minutes ?? 0;
+  record.updated_at = timestamp;
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "attendance.clocked_out",
+    table_name: "attendance_records",
+    target_id: record.id,
+    details: { work_date: today, break_minutes: record.break_minutes },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok(record);
+}
+
+function handleMyAttendance(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can view their attendance.");
+  const { page, pageSize } = parsePagination(request, 20);
+  const dateFrom = queryValue(request, "date_from");
+  const dateTo = queryValue(request, "date_to");
+  const includeSummary = queryValue(request, "include_summary") === "true";
+  let rows = db.attendance_records.filter((record) => record.user_id === user.id);
+  if (dateFrom) rows = rows.filter((record) => record.work_date >= dateFrom);
+  if (dateTo) rows = rows.filter((record) => record.work_date <= dateTo);
+  rows = rows.slice().sort((a, b) => b.work_date.localeCompare(a.work_date));
+  const items = rows.map((record) => ({ ...record }));
+  const paginated = paginate(items, page, pageSize);
+  if (includeSummary) {
+    const totalHours = rows.reduce((sum, record) => {
+      if (!record.clock_out) return sum;
+      const hours = (new Date(record.clock_out).getTime() - new Date(record.clock_in).getTime()) / 3600000 - record.break_minutes / 60;
+      return sum + Math.max(0, hours);
+    }, 0);
+    const totalBreakMinutes = rows.reduce((sum, record) => sum + record.break_minutes, 0);
+    return ok({ ...paginated, summary: { total_hours: Math.round(totalHours * 100) / 100, total_break_minutes: totalBreakMinutes } } satisfies AttendanceListResponse);
+  }
+  return ok(paginated);
+}
+
+function handleManualAttendance(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can log manual attendance.");
+  const parsed = manualAttendancePayloadSchema.safeParse(request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const payload: ManualAttendanceRequest = parsed.data;
+  const clockIn = new Date(payload.clock_in);
+  const clockOut = new Date(payload.clock_out);
+  if (clockOut <= clockIn) return validationFail({ clock_out: "Clock out must be after clock in." });
+  const durationHours = (clockOut.getTime() - clockIn.getTime()) / 3600000;
+  const netHours = durationHours - payload.break_minutes / 60;
+  if (netHours <= 0 || netHours > 24) return validationFail({ clock_out: "Shift duration minus break must be between 0 and 24 hours." });
+  if (payload.work_date > todayDateOnly()) return validationFail({ work_date: "Work date cannot be in the future." });
+  const existing = db.attendance_records.find(
+    (record) => record.user_id === user.id && record.work_date === payload.work_date
+  );
+  if (existing) return fail(409, "CONFLICT", "An attendance record already exists for this date.");
+  const timestamp = new Date().toISOString();
+  const record: AttendanceRecord = {
+    id: crypto.randomUUID(),
+    user_id: user.id,
+    work_date: payload.work_date,
+    clock_in: payload.clock_in,
+    clock_out: payload.clock_out,
+    break_minutes: payload.break_minutes,
+    source: "manual",
+    notes: payload.notes ?? null,
+    created_at: timestamp,
+    updated_at: timestamp,
+  };
+  db.attendance_records.push(record);
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "attendance.manual_logged",
+    table_name: "attendance_records",
+    target_id: record.id,
+    details: { work_date: payload.work_date, source: "manual" },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok(record, 201);
+}
+
 function handleUsersList(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
   if (!USER_LIST_ROLES.includes(user.role)) {
@@ -1639,6 +1912,17 @@ export function handleFeatureRequest(
   if (method === "GET" && detailMatch) {
     return handleOrderDetail(context, decodePathSegment(detailMatch[1]));
   }
+
+  if (method === "GET" && path === "/worker/shift") return handleWorkerShift(context);
+  if (method === "GET" && path === "/worker/tasks") return handleWorkerTasks(context);
+  const completeTaskMatch = path.match(/^\/worker\/tasks\/([^/]+)\/complete$/);
+  if (method === "PATCH" && completeTaskMatch) return handleCompleteTask(context, decodePathSegment(completeTaskMatch[1]));
+  if (method === "GET" && path === "/worker/submissions") return handleWorkerSubmissions(context);
+  if (method === "POST" && path === "/work-logs") return handleCreateWorkLog(context);
+  if (method === "POST" && path === "/attendance/clock-in") return handleClockIn(context);
+  if (method === "POST" && path === "/attendance/clock-out") return handleClockOut(context);
+  if (method === "GET" && path === "/attendance/me") return handleMyAttendance(context);
+  if (method === "POST" && path === "/attendance/me/manual") return handleManualAttendance(context);
 
   return fail(404, "NOT_FOUND", "This mock endpoint does not exist.");
 }
