@@ -1,7 +1,12 @@
 import type { RoleKey, User } from "@/types/domain";
 import type { SessionUser } from "@/types/api";
-import type { MockDatabase } from "@/mocks/types";
+import type {
+  MockDatabase,
+  MockHandlerRequest,
+  MockHandlerResponse,
+} from "@/mocks/types";
 import { loadMockDatabase, resetMockDatabase, saveMockDatabase } from "@/mocks/store";
+import { handleFeatureRequest } from "@/mocks/features";
 import { MOCK_PASSWORD } from "@/mocks/seed";
 import {
   loginSchema,
@@ -20,18 +25,7 @@ import {
 import { signMockSession, verifyMockSession } from "@/lib/sessionToken";
 import type { MockSessionPayload } from "@/lib/sessionToken";
 
-export interface MockHandlerRequest {
-  method: string;
-  path: string;
-  query?: Record<string, string | number | boolean | undefined | null>;
-  body?: unknown;
-  csrfHeader?: string | null;
-}
-
-export interface MockHandlerResponse {
-  status: number;
-  body: unknown;
-}
+export type { MockHandlerRequest, MockHandlerResponse } from "@/mocks/types";
 
 const DEMO_ROLES: readonly RoleKey[] = [
   "admin",
@@ -308,6 +302,32 @@ export async function handleMockRequest(
     }
     await issueSessionCookie(target);
     return ok({ user: toSessionUser(fresh, target) });
+  }
+
+  const isFeatureRoute =
+    path === "/departments" ||
+    path === "/production-lines" ||
+    path === "/skus" ||
+    path === "/users" ||
+    path === "/production-orders" ||
+    path.startsWith("/production-orders/") ||
+    path.startsWith("/lines/") ||
+    path === "/assignments" ||
+    path.startsWith("/work-logs") ||
+    path === "/material-requests" ||
+    path === "/line-issues" ||
+    path.startsWith("/line-issues/");
+  if (isFeatureRoute) {
+    const db = loadMockDatabase();
+    const auth = await getAuthenticated(db);
+    if (!auth) {
+      return fail(401, "UNAUTHENTICATED", "Please sign in again.");
+    }
+    return handleFeatureRequest({
+      request,
+      db,
+      user: auth.user,
+    });
   }
 
   return fail(404, "NOT_FOUND", "This mock endpoint does not exist.");

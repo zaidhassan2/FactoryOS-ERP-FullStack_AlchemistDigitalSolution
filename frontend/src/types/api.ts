@@ -1,4 +1,4 @@
-import type { RoleKey, UserWithRelations } from "@/types/domain";
+import type { RoleKey, Shift, LineIssueType, IssueSeverity, WorkLogWithRelations, UserWithRelations } from "@/types/domain";
 
 export interface SessionUser extends UserWithRelations {
   home_route: string;
@@ -21,6 +21,24 @@ export interface LoginResponse {
 export interface ChangePasswordRequest {
   current_password: string;
   new_password: string;
+}
+
+export interface CreateOrderRequest {
+  sku_id: string;
+  department_id: string;
+  line_id: string;
+  supervisor_id: string;
+  target_quantity: number;
+  due_date: string;
+}
+
+export interface BatchPreviewResponse {
+  batch_code: string;
+}
+
+export interface UpdateOrderStatusRequest {
+  action: "complete" | "cancel";
+  reason?: string;
 }
 
 export interface Paginated<T> {
@@ -54,3 +72,61 @@ export interface ApiErrorInfo {
 }
 
 export type RoleCounts = Record<RoleKey, number>;
+
+export interface LineSummaryResponse {
+  workers_on_shift: number;
+  orders_in_progress: number;
+  pending_reviews: number;
+  open_issues: number;
+  target_vs_actual: { target: number; actual: number };
+  review_queue_preview: WorkLogWithRelations[];
+}
+
+export interface LineTeamResponse {
+  items: Array<{
+    user_id: string;
+    full_name: string;
+    role: RoleKey;
+    shift: Shift | null;
+    line_id: string | null;
+    line_name: string | null;
+    attendance_status: "present" | "clocked_in" | "absent" | "leave";
+    clock_in: string | null;
+    clock_out: string | null;
+  }>;
+}
+
+export interface CreateAssignmentRequest {
+  production_order_id: string;
+  worker_id: string;
+  unit_target: number;
+  notes?: string;
+}
+
+export interface ReviewWorkLogRequest {
+  reason?: string;
+}
+
+export interface CreateMaterialRequestRequest {
+  production_order_id: string;
+  inventory_item_id: string;
+  quantity_requested: number;
+  notes?: string;
+}
+
+export interface CreateLineIssueRequest {
+  production_order_id?: string | null;
+  line_id?: string | null;
+  issue_type: LineIssueType;
+  severity: IssueSeverity;
+  title?: string | null;
+  notes: string;
+}
+
+export interface ResolveLineIssueRequest {
+  resolution_note: string;
+}
+
+export interface EscalateLineIssueRequest {
+  note?: string;
+}

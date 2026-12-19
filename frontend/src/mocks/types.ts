@@ -16,6 +16,19 @@ import type {
   WorkAndOutputLog,
 } from "@/types/domain";
 
+export interface MockHandlerRequest {
+  method: string;
+  path: string;
+  query?: Record<string, string | number | boolean | undefined | null>;
+  body?: unknown;
+  csrfHeader?: string | null;
+}
+
+export interface MockHandlerResponse {
+  status: number;
+  body: unknown;
+}
+
 export interface MockDatabase {
   departments: Department[];
   users: User[];

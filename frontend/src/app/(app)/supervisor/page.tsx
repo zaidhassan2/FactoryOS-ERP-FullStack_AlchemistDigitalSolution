@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
-import { RoleHomePlaceholder } from "@/components/RoleHomePlaceholder";
+import { SupervisorDashboard } from "./SupervisorDashboard";
 
 export const metadata: Metadata = { title: "Supervisor dashboard | FactoryOS" };
 
-export default function SupervisorHomePage() {
-  return (
-    <RoleHomePlaceholder
-      title="Supervisor dashboard"
-      description="Your line, team, assignments, reviews, and requests."
-      areaLabel="Line supervisor"
-    />
-  );
+export default function SupervisorPage() {
+  return <SupervisorDashboard />;
 }

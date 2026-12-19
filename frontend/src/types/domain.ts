@@ -277,3 +277,87 @@ export interface UserWithRelations extends User {
   supervisor_name: string | null;
   avatar_src: string | null;
 }
+
+export interface PublicUserSummary {
+  id: string;
+  full_name: string;
+  email: string;
+  role: RoleKey;
+  is_active: boolean;
+}
+
+export interface DepartmentWithRelations extends Department {
+  head_user: PublicUserSummary | null;
+  line_count: number;
+  active_order_count: number;
+}
+
+export interface ProductionLineWithRelations extends ProductionLine {
+  department_name: string;
+  supervisor_name: string | null;
+  worker_count: number;
+}
+
+export interface ProductSkuWithRelations extends ProductSku {
+  department_name: string;
+}
+
+export interface ProductionOrderWithRelations extends ProductionOrder {
+  sku: ProductSku;
+  department_name: string;
+  line_name: string;
+  supervisor_name: string;
+  creator_name: string;
+  completed_quantity: number;
+}
+
+export interface OrderStatusHistoryEntry {
+  status: OrderStatus;
+  at: string;
+  by_name: string;
+  note?: string | null;
+}
+
+export interface ProductionOrderDetail extends ProductionOrderWithRelations {
+  status_history: OrderStatusHistoryEntry[];
+}
+
+export interface ProductionAssignmentWithRelations extends ProductionAssignment {
+  worker_name: string;
+  order_number: string;
+  sku_name: string;
+  batch_code: string;
+  sku_unit: Unit;
+}
+
+export interface WorkLogWithRelations extends WorkAndOutputLog {
+  worker_name: string;
+  reviewer_name: string | null;
+  sku_name: string;
+  order_number: string;
+}
+
+export interface LineIssueWithRelations extends LineIssue {
+  line_name: string;
+  reporter_name: string;
+  resolver_name: string | null;
+}
+
+export interface QcInspectionWithRelations extends QcInspection {
+  inspector_name: string;
+  sku_name: string;
+}
+
+export interface StockMovementWithRelations extends StockMovement {
+  item_name: string;
+  item_code: string;
+  recorder_name: string;
+}
+
+export interface MaterialRequestWithRelations extends MaterialRequest {
+  item_name: string;
+  item_code: string;
+  requester_name: string;
+  order_number: string;
+  batch_code: string;
+}
