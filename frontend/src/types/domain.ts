@@ -361,3 +361,15 @@ export interface MaterialRequestWithRelations extends MaterialRequest {
   order_number: string;
   batch_code: string;
 }
+
+export interface InventoryItemWithRelations extends InventoryItem {
+  sku_name: string | null;
+  sku_code: string | null;
+}
+
+export interface DispatchLogWithRelations extends DispatchLog {
+  item_name: string;
+  item_code: string;
+  sku_name: string | null;
+  recorder_name: string;
+}

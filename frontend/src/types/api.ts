@@ -1,4 +1,4 @@
-import type { RoleKey, Shift, LineIssueType, IssueSeverity, WorkLogWithRelations, UserWithRelations, AssignmentStatus, WorkLogStatus, QcResult, DefectReason, QcInspectionWithRelations } from "@/types/domain";
+import type { RoleKey, Shift, LineIssueType, IssueSeverity, WorkLogWithRelations, UserWithRelations, AssignmentStatus, WorkLogStatus, QcResult, DefectReason, QcInspectionWithRelations, InventoryItemWithRelations, StockMovementWithRelations } from "@/types/domain";
 
 export interface SessionUser extends UserWithRelations {
   home_route: string;
@@ -261,5 +261,96 @@ export interface QcTopDefectsResponse {
     defective_units: number;
     inspection_count: number;
   }>;
+}
+
+export interface InventorySummaryResponse {
+  low_stock_items: number;
+  pending_material_requests: number;
+  finished_goods_received_today: number;
+  dispatches_today: number;
+}
+
+export interface InventoryItemListQuery extends Record<string, string | number | boolean | undefined> {
+  page?: number;
+  page_size?: number;
+  item_type?: "raw_material" | "finished_good";
+  search?: string;
+  sku_id?: string;
+  low_stock?: boolean;
+  sort?: string;
+  order?: "asc" | "desc";
+}
+
+export interface ReceiveSupplyRequest {
+  quantity: number;
+  reference?: string;
+  notes?: string;
+}
+
+export interface ReceiveSupplyResponse {
+  item: InventoryItemWithRelations;
+  movement: StockMovementWithRelations;
+}
+
+export interface ReceivingQueueItem {
+  qc_inspection_id: string;
+  work_log_id: string;
+  production_order_id: string;
+  batch_code: string;
+  sku_id: string;
+  sku_name: string;
+  passed_units: number;
+  inspected_at: string;
+  inspector_name: string;
+}
+
+export type ReceivingQueueResponse = Paginated<ReceivingQueueItem>;
+
+export interface ReceiveFinishedGoodsRequest {
+  qc_inspection_id: string;
+  quantity_received?: number;
+  location?: string;
+  notes?: string;
+}
+
+export interface ReceiveFinishedGoodsResponse {
+  item: InventoryItemWithRelations;
+  movement: StockMovementWithRelations;
+}
+
+export interface StockMovementListQuery extends Record<string, string | number | boolean | undefined> {
+  page?: number;
+  page_size?: number;
+  movement_type?: "in" | "out";
+  inventory_item_id?: string;
+  date_from?: string;
+  date_to?: string;
+  search?: string;
+  sort?: string;
+  order?: "asc" | "desc";
+}
+
+export interface DispatchLogListQuery extends Record<string, string | number | boolean | undefined> {
+  page?: number;
+  page_size?: number;
+  date_from?: string;
+  date_to?: string;
+  search?: string;
+  sort?: string;
+  order?: "asc" | "desc";
+}
+
+export interface CreateDispatchLogRequest {
+  inventory_item_id: string;
+  quantity: number;
+  destination: string;
+  reference?: string;
+  notes?: string;
+  dispatched_at?: string;
+}
+
+export interface MaterialRequestActionRequest {
+  reason?: string;
+  quantity_issued?: number;
 }
 

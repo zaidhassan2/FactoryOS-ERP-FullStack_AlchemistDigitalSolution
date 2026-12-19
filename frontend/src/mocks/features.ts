@@ -8,13 +8,18 @@ import { isValidDateOnly, todayDateOnly } from "@/lib/dates";
 import {
   clockOutPayloadSchema,
   createAssignmentPayloadSchema,
+  createDispatchLogPayloadSchema,
   createLineIssuePayloadSchema,
   createMaterialRequestPayloadSchema,
   createOrderPayloadSchema,
   createQcInspectionPayloadSchema,
   createWorkLogPayloadSchema,
   manualAttendancePayloadSchema,
+  materialRequestIssueSchema,
+  materialRequestRejectSchema,
   orderStatusPayloadSchema,
+  receiveFinishedGoodsPayloadSchema,
+  receiveSupplyPayloadSchema,
   resolveLineIssuePayloadSchema,
   reviewWorkLogRejectSchema,
 } from "@/lib/validation";
@@ -26,7 +31,9 @@ import type {
   CreateOrderRequest,
   AttendanceListResponse,
   CreateWorkLogRequest,
+  CreateDispatchLogRequest,
   CreateQcInspectionRequest,
+  InventorySummaryResponse,
   LineSummaryResponse,
   LineTeamResponse,
   ManualAttendanceRequest,
@@ -37,6 +44,12 @@ import type {
   QcQueueResponse,
   QcSummaryResponse,
   QcTopDefectsResponse,
+  ReceiveFinishedGoodsRequest,
+  ReceiveFinishedGoodsResponse,
+  ReceiveSupplyRequest,
+  ReceiveSupplyResponse,
+  ReceivingQueueItem,
+  ReceivingQueueResponse,
   UpdateOrderStatusRequest,
   WorkerShiftResponse,
 } from "@/types/api";
@@ -45,6 +58,10 @@ import type {
   AuditLog,
   Department,
   DepartmentWithRelations,
+  DispatchLog,
+  DispatchLogWithRelations,
+  InventoryItem,
+  InventoryItemWithRelations,
   LineIssueWithRelations,
   MaterialRequestStatus,
   MaterialRequestWithRelations,
@@ -1992,6 +2009,482 @@ function handleQcTopDefects(context: FeatureRequestContext): MockHandlerResponse
   return ok(response);
 }
 
+function handleInventorySummary(context: FeatureRequestContext): MockHandlerResponse {
+  const { db, user } = context;
+  if (!["inventory_manager", "admin", "plant_manager"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "You do not have access to inventory summary.");
+  }
+  const date = queryValue(context.request, "date") ?? todayDateOnly();
+  const lowStockItems = db.inventory_items.filter((item) => item.quantity_on_hand <= item.reorder_level).length;
+  const pendingMaterialRequests = db.material_requests.filter((request) => request.status === "requested").length;
+  const finishedGoodsReceivedToday = db.qc_inspections.filter(
+    (inspection) => inspection.result === "passed" && inspection.inspected_at.startsWith(date) && inspection.received_into_stock
+  ).length;
+  const dispatchesToday = db.dispatch_logs.filter((log) => log.dispatched_at.startsWith(date)).length;
+  const response: InventorySummaryResponse = {
+    low_stock_items: lowStockItems,
+    pending_material_requests: pendingMaterialRequests,
+    finished_goods_received_today: finishedGoodsReceivedToday,
+    dispatches_today: dispatchesToday,
+  };
+  return ok(response);
+}
+
+function handleInventoryItems(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["inventory_manager", "admin", "plant_manager", "supervisor"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "You do not have access to inventory items.");
+  }
+  const { page, pageSize } = parsePagination(request, 20);
+  const itemType = queryValue(request, "item_type");
+  const search = queryValue(request, "search");
+  const skuId = queryValue(request, "sku_id");
+  const lowStock = queryValue(request, "low_stock") === "true";
+  const sort = queryValue(request, "sort") ?? "name";
+  const order = queryValue(request, "order") ?? "asc";
+  let rows = db.inventory_items;
+  if (itemType) rows = rows.filter((item) => item.item_type === itemType);
+  if (skuId) rows = rows.filter((item) => item.sku_id === skuId);
+  if (lowStock) rows = rows.filter((item) => item.quantity_on_hand <= item.reorder_level);
+  if (search) {
+    const lower = search.toLowerCase();
+    rows = rows.filter((item) =>
+      item.name.toLowerCase().includes(lower) ||
+      item.code.toLowerCase().includes(lower) ||
+      item.location?.toLowerCase().includes(lower)
+    );
+  }
+  rows = rows.slice().sort((a, b) => {
+    const aVal = sort === "quantity_on_hand" ? a.quantity_on_hand : sort === "reorder_level" ? a.reorder_level : a.name;
+    const bVal = sort === "quantity_on_hand" ? b.quantity_on_hand : sort === "reorder_level" ? b.reorder_level : b.name;
+    const comparison = typeof aVal === "number" && typeof bVal === "number"
+      ? aVal - bVal
+      : String(aVal).localeCompare(String(bVal));
+    return order === "asc" ? comparison : -comparison;
+  });
+  const items = rows.map((item) => toInventoryItemWithRelations(db, item));
+  return ok(paginate(items, page, pageSize));
+}
+
+function handleReceiveSupply(context: FeatureRequestContext, itemId: string): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["inventory_manager", "admin"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "Only inventory managers and admins can receive supply.");
+  }
+  const parsed = receiveSupplyPayloadSchema.safeParse(request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const payload: ReceiveSupplyRequest = parsed.data;
+  const item = db.inventory_items.find((inventoryItem) => inventoryItem.id === itemId);
+  if (!item) return fail(404, "NOT_FOUND", "Inventory item not found.");
+  if (item.item_type !== "raw_material") return validationFail({ item: "Only raw materials can receive supply." });
+  const timestamp = new Date().toISOString();
+  item.quantity_on_hand += payload.quantity;
+  item.updated_at = timestamp;
+  const movement: StockMovement = {
+    id: crypto.randomUUID(),
+    inventory_item_id: item.id,
+    movement_type: "in",
+    quantity: payload.quantity,
+    reference_type: "receiving",
+    reference_id: null,
+    batch_code: null,
+    notes: payload.notes ?? payload.reference ?? null,
+    recorded_by: user.id,
+    created_at: timestamp,
+  };
+  db.stock_movements.push(movement);
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "inventory.received_supply",
+    table_name: "inventory_items",
+    target_id: item.id,
+    details: { quantity: payload.quantity, reference: payload.reference ?? null },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok({
+    item: toInventoryItemWithRelations(db, item),
+    movement: toStockMovementWithRelations(db, movement),
+  } satisfies ReceiveSupplyResponse);
+}
+
+function handleReceivingQueue(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["inventory_manager", "admin"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "Only inventory managers and admins can view the receiving queue.");
+  }
+  const { page, pageSize } = parsePagination(request, 20);
+  const search = queryValue(request, "search");
+  const dateFrom = queryValue(request, "date_from");
+  const dateTo = queryValue(request, "date_to");
+  let inspections = db.qc_inspections.filter(
+    (inspection) => inspection.result === "passed" && !inspection.received_into_stock
+  );
+  if (dateFrom) inspections = inspections.filter((item) => item.inspected_at.slice(0, 10) >= dateFrom);
+  if (dateTo) inspections = inspections.filter((item) => item.inspected_at.slice(0, 10) <= dateTo);
+  if (search) {
+    const lower = search.toLowerCase();
+    inspections = inspections.filter((item) =>
+      item.batch_code.toLowerCase().includes(lower) ||
+      db.products_skus.find((sku) => sku.id === item.sku_id)?.name.toLowerCase().includes(lower)
+    );
+  }
+  const items: ReceivingQueueItem[] = inspections.map((inspection) => {
+    const sku = db.products_skus.find((item) => item.id === inspection.sku_id);
+    const inspector = db.users.find((item) => item.id === inspection.inspector_id);
+    return {
+      qc_inspection_id: inspection.id,
+      work_log_id: inspection.work_log_id,
+      production_order_id: inspection.production_order_id,
+      batch_code: inspection.batch_code,
+      sku_id: inspection.sku_id,
+      sku_name: sku?.name ?? "Unknown SKU",
+      passed_units: inspection.passed_units,
+      inspected_at: inspection.inspected_at,
+      inspector_name: inspector?.full_name ?? "Unknown inspector",
+    };
+  }).sort((a, b) => b.inspected_at.localeCompare(a.inspected_at));
+  return ok(paginate(items, page, pageSize) satisfies ReceivingQueueResponse);
+}
+
+function handleReceiveFinishedGoods(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["inventory_manager", "admin"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "Only inventory managers and admins can receive finished goods.");
+  }
+  const parsed = receiveFinishedGoodsPayloadSchema.safeParse(request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const payload: ReceiveFinishedGoodsRequest = parsed.data;
+  const inspection = db.qc_inspections.find((item) => item.id === payload.qc_inspection_id);
+  if (!inspection) return fail(404, "NOT_FOUND", "QC inspection not found.");
+  if (inspection.result !== "passed") return validationFail({ qc_inspection_id: "Only passed inspections can be received." });
+  if (inspection.received_into_stock) return fail(409, "CONFLICT", "This batch has already been received into stock.");
+  const quantity = payload.quantity_received ?? inspection.passed_units;
+  if (quantity !== inspection.passed_units) {
+    return validationFail({ quantity_received: "Quantity received must equal passed units." });
+  }
+  const sku = db.products_skus.find((item) => item.id === inspection.sku_id);
+  if (!sku) return fail(404, "NOT_FOUND", "SKU not found.");
+  let item = db.inventory_items.find((inventoryItem) => inventoryItem.sku_id === sku.id && inventoryItem.item_type === "finished_good");
+  if (!item) {
+    item = {
+      id: crypto.randomUUID(),
+      item_type: "finished_good",
+      sku_id: sku.id,
+      name: sku.name,
+      code: `FG-${sku.code}`,
+      unit: sku.unit,
+      quantity_on_hand: 0,
+      reorder_level: 0,
+      location: payload.location ?? "Finished Goods Store",
+      updated_at: new Date().toISOString(),
+    };
+    db.inventory_items.push(item);
+  }
+  const timestamp = new Date().toISOString();
+  item.quantity_on_hand += quantity;
+  item.updated_at = timestamp;
+  inspection.received_into_stock = true;
+  const movement: StockMovement = {
+    id: crypto.randomUUID(),
+    inventory_item_id: item.id,
+    movement_type: "in",
+    quantity,
+    reference_type: "receiving",
+    reference_id: inspection.id,
+    batch_code: inspection.batch_code,
+    notes: payload.notes ?? null,
+    recorded_by: user.id,
+    created_at: timestamp,
+  };
+  db.stock_movements.push(movement);
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "inventory.received_finished_goods",
+    table_name: "inventory_items",
+    target_id: item.id,
+    details: { qc_inspection_id: inspection.id, quantity, batch_code: inspection.batch_code },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok({
+    item: toInventoryItemWithRelations(db, item),
+    movement: toStockMovementWithRelations(db, movement),
+  } satisfies ReceiveFinishedGoodsResponse, 201);
+}
+
+function handleStockMovements(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["inventory_manager", "admin", "plant_manager"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "You do not have access to stock movements.");
+  }
+  const { page, pageSize } = parsePagination(request, 20);
+  const movementType = queryValue(request, "movement_type");
+  const inventoryItemId = queryValue(request, "inventory_item_id");
+  const dateFrom = queryValue(request, "date_from");
+  const dateTo = queryValue(request, "date_to");
+  const search = queryValue(request, "search");
+  const sort = queryValue(request, "sort") ?? "created_at";
+  const order = queryValue(request, "order") ?? "desc";
+  let rows = db.stock_movements;
+  if (movementType) rows = rows.filter((item) => item.movement_type === movementType);
+  if (inventoryItemId) rows = rows.filter((item) => item.inventory_item_id === inventoryItemId);
+  if (dateFrom) rows = rows.filter((item) => item.created_at.slice(0, 10) >= dateFrom);
+  if (dateTo) rows = rows.filter((item) => item.created_at.slice(0, 10) <= dateTo);
+  if (search) {
+    const lower = search.toLowerCase();
+    rows = rows.filter((item) =>
+      item.batch_code?.toLowerCase().includes(lower) ||
+      item.notes?.toLowerCase().includes(lower) ||
+      toStockMovementWithRelations(db, item).item_name.toLowerCase().includes(lower)
+    );
+  }
+  rows = rows.slice().sort((a, b) => {
+    const aVal = sort === "quantity" ? a.quantity : sort === "movement_type" ? a.movement_type : a.created_at;
+    const bVal = sort === "quantity" ? b.quantity : sort === "movement_type" ? b.movement_type : b.created_at;
+    const comparison = typeof aVal === "number" && typeof bVal === "number"
+      ? aVal - bVal
+      : String(aVal).localeCompare(String(bVal));
+    return order === "asc" ? comparison : -comparison;
+  });
+  const items = rows.map((item) => toStockMovementWithRelations(db, item));
+  return ok(paginate(items, page, pageSize));
+}
+
+function handleDispatchLogs(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["inventory_manager", "admin", "plant_manager"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "You do not have access to dispatch logs.");
+  }
+  const { page, pageSize } = parsePagination(request, 20);
+  const dateFrom = queryValue(request, "date_from");
+  const dateTo = queryValue(request, "date_to");
+  const search = queryValue(request, "search");
+  const sort = queryValue(request, "sort") ?? "dispatched_at";
+  const order = queryValue(request, "order") ?? "desc";
+  let rows = db.dispatch_logs;
+  if (dateFrom) rows = rows.filter((item) => item.dispatched_at.slice(0, 10) >= dateFrom);
+  if (dateTo) rows = rows.filter((item) => item.dispatched_at.slice(0, 10) <= dateTo);
+  if (search) {
+    const lower = search.toLowerCase();
+    rows = rows.filter((item) =>
+      item.destination.toLowerCase().includes(lower) ||
+      item.reference?.toLowerCase().includes(lower) ||
+      item.notes?.toLowerCase().includes(lower) ||
+      toDispatchLogWithRelations(db, item).item_name.toLowerCase().includes(lower)
+    );
+  }
+  rows = rows.slice().sort((a, b) => {
+    const aVal = sort === "quantity" ? a.quantity : sort === "destination" ? a.destination : a.dispatched_at;
+    const bVal = sort === "quantity" ? b.quantity : sort === "destination" ? b.destination : b.dispatched_at;
+    const comparison = typeof aVal === "number" && typeof bVal === "number"
+      ? aVal - bVal
+      : String(aVal).localeCompare(String(bVal));
+    return order === "asc" ? comparison : -comparison;
+  });
+  const items = rows.map((item) => toDispatchLogWithRelations(db, item));
+  return ok(paginate(items, page, pageSize));
+}
+
+function handleCreateDispatchLog(context: FeatureRequestContext): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["inventory_manager", "admin"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "Only inventory managers and admins can create dispatch logs.");
+  }
+  const parsed = createDispatchLogPayloadSchema.safeParse(request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const payload: CreateDispatchLogRequest = parsed.data;
+  const item = db.inventory_items.find((inventoryItem) => inventoryItem.id === payload.inventory_item_id);
+  if (!item) return fail(404, "NOT_FOUND", "Inventory item not found.");
+  if (item.item_type !== "finished_good") return validationFail({ inventory_item_id: "Only finished goods can be dispatched." });
+  if (item.quantity_on_hand < payload.quantity) {
+    return fail(409, "INSUFFICIENT_STOCK", `Insufficient stock. Available: ${item.quantity_on_hand}, requested: ${payload.quantity}`);
+  }
+  const timestamp = new Date().toISOString();
+  item.quantity_on_hand -= payload.quantity;
+  item.updated_at = timestamp;
+  const dispatch: DispatchLog = {
+    id: crypto.randomUUID(),
+    inventory_item_id: item.id,
+    sku_id: item.sku_id,
+    quantity: payload.quantity,
+    destination: payload.destination,
+    reference: payload.reference ?? null,
+    notes: payload.notes ?? null,
+    dispatched_at: payload.dispatched_at ?? timestamp,
+    recorded_by: user.id,
+    created_at: timestamp,
+  };
+  db.dispatch_logs.push(dispatch);
+  const movement: StockMovement = {
+    id: crypto.randomUUID(),
+    inventory_item_id: item.id,
+    movement_type: "out",
+    quantity: payload.quantity,
+    reference_type: "dispatch",
+    reference_id: dispatch.id,
+    batch_code: null,
+    notes: payload.notes ?? null,
+    recorded_by: user.id,
+    created_at: timestamp,
+  };
+  db.stock_movements.push(movement);
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "dispatch.recorded",
+    table_name: "dispatch_logs",
+    target_id: dispatch.id,
+    details: { inventory_item_id: item.id, quantity: payload.quantity, destination: payload.destination },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok(toDispatchLogWithRelations(db, dispatch), 201);
+}
+
+function handleApproveMaterialRequest(context: FeatureRequestContext, id: string): MockHandlerResponse {
+  const { db, user } = context;
+  if (!["inventory_manager", "admin"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "Only inventory managers and admins can approve material requests.");
+  }
+  const request = db.material_requests.find((item) => item.id === id);
+  if (!request) return fail(404, "NOT_FOUND", "Material request not found.");
+  if (request.status !== "requested") return fail(409, "CONFLICT", "This request has already been processed.");
+  const timestamp = new Date().toISOString();
+  request.status = "approved";
+  request.decided_by = user.id;
+  request.updated_at = timestamp;
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "material_request.approved",
+    table_name: "material_requests",
+    target_id: request.id,
+    details: { quantity_requested: request.quantity_requested },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok(mapMaterialRequest(db, request));
+}
+
+function handleRejectMaterialRequest(context: FeatureRequestContext, id: string): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["inventory_manager", "admin"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "Only inventory managers and admins can reject material requests.");
+  }
+  const parsed = materialRequestRejectSchema.safeParse(request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const materialRequest = db.material_requests.find((item) => item.id === id);
+  if (!materialRequest) return fail(404, "NOT_FOUND", "Material request not found.");
+  if (materialRequest.status === "issued" || materialRequest.status === "rejected") {
+    return fail(409, "CONFLICT", "This request cannot be rejected.");
+  }
+  const timestamp = new Date().toISOString();
+  materialRequest.status = "rejected";
+  materialRequest.rejection_reason = parsed.data.reason;
+  materialRequest.decided_by = user.id;
+  materialRequest.updated_at = timestamp;
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "material_request.rejected",
+    table_name: "material_requests",
+    target_id: materialRequest.id,
+    details: { reason: parsed.data.reason },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok(mapMaterialRequest(db, materialRequest));
+}
+
+function handleIssueMaterialRequest(context: FeatureRequestContext, id: string): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (!["inventory_manager", "admin"].includes(user.role)) {
+    return fail(403, "FORBIDDEN", "Only inventory managers and admins can issue material requests.");
+  }
+  const parsed = materialRequestIssueSchema.safeParse(request.body ?? {});
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const materialRequest = db.material_requests.find((item) => item.id === id);
+  if (!materialRequest) return fail(404, "NOT_FOUND", "Material request not found.");
+  if (materialRequest.status !== "approved") return fail(409, "CONFLICT", "Only approved requests can be issued.");
+  const item = db.inventory_items.find((inventoryItem) => inventoryItem.id === materialRequest.inventory_item_id);
+  if (!item) return fail(404, "NOT_FOUND", "Inventory item not found.");
+  const quantityToIssue = parsed.data.quantity_issued !== undefined ? Number(parsed.data.quantity_issued) : materialRequest.quantity_requested;
+  if (quantityToIssue > materialRequest.quantity_requested) {
+    return validationFail({ quantity_issued: "Quantity issued cannot exceed requested quantity." });
+  }
+  if (item.quantity_on_hand < quantityToIssue) {
+    return fail(409, "INSUFFICIENT_STOCK", `Insufficient stock for ${item.name}. Available: ${item.quantity_on_hand}, requested: ${quantityToIssue}`);
+  }
+  const timestamp = new Date().toISOString();
+  item.quantity_on_hand -= quantityToIssue;
+  item.updated_at = timestamp;
+  materialRequest.status = "issued";
+  materialRequest.quantity_issued = quantityToIssue;
+  materialRequest.decided_by = user.id;
+  materialRequest.updated_at = timestamp;
+  const movement: StockMovement = {
+    id: crypto.randomUUID(),
+    inventory_item_id: item.id,
+    movement_type: "out",
+    quantity: quantityToIssue,
+    reference_type: "material_request",
+    reference_id: materialRequest.id,
+    batch_code: null,
+    notes: null,
+    recorded_by: user.id,
+    created_at: timestamp,
+  };
+  db.stock_movements.push(movement);
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "material_request.issued",
+    table_name: "material_requests",
+    target_id: materialRequest.id,
+    details: { quantity_issued: quantityToIssue },
+    created_at: timestamp,
+  });
+  saveMockDatabase(db);
+  return ok(mapMaterialRequest(db, materialRequest));
+}
+
+function toInventoryItemWithRelations(db: MockDatabase, item: InventoryItem): InventoryItemWithRelations {
+  const sku = item.sku_id ? db.products_skus.find((s) => s.id === item.sku_id) : undefined;
+  return {
+    ...item,
+    sku_name: sku?.name ?? null,
+    sku_code: sku?.code ?? null,
+  };
+}
+
+function toDispatchLogWithRelations(db: MockDatabase, log: DispatchLog): DispatchLogWithRelations {
+  const item = db.inventory_items.find((i) => i.id === log.inventory_item_id);
+  const recorder = db.users.find((u) => u.id === log.recorded_by);
+  const sku = log.sku_id ? db.products_skus.find((s) => s.id === log.sku_id) : undefined;
+  return {
+    ...log,
+    item_name: item?.name ?? "Unknown item",
+    item_code: item?.code ?? "—",
+    sku_name: sku?.name ?? null,
+    recorder_name: recorder?.full_name ?? "Unknown user",
+  };
+}
+
 function handleUsersList(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
   if (!USER_LIST_ROLES.includes(user.role)) {
@@ -2219,6 +2712,22 @@ export function handleFeatureRequest(
   if (method === "GET" && path === "/qc/inspections") return handleQcInspections(context);
   if (method === "GET" && path === "/qc/defect-trend") return handleQcDefectTrend(context);
   if (method === "GET" && path === "/qc/top-defects") return handleQcTopDefects(context);
+
+  if (method === "GET" && path === "/inventory/summary") return handleInventorySummary(context);
+  if (method === "GET" && path === "/inventory/items") return handleInventoryItems(context);
+  const receiveSupplyMatch = path.match(/^\/inventory\/items\/([^/]+)\/receive$/);
+  if (method === "POST" && receiveSupplyMatch) return handleReceiveSupply(context, decodePathSegment(receiveSupplyMatch[1]));
+  if (method === "GET" && path === "/inventory/receiving-queue") return handleReceivingQueue(context);
+  if (method === "POST" && path === "/inventory/receiving") return handleReceiveFinishedGoods(context);
+  if (method === "GET" && path === "/stock-movements") return handleStockMovements(context);
+  if (method === "GET" && path === "/dispatch-logs") return handleDispatchLogs(context);
+  if (method === "POST" && path === "/dispatch-logs") return handleCreateDispatchLog(context);
+  const approveMaterialRequestMatch = path.match(/^\/material-requests\/([^/]+)\/approve$/);
+  if (method === "POST" && approveMaterialRequestMatch) return handleApproveMaterialRequest(context, decodePathSegment(approveMaterialRequestMatch[1]));
+  const rejectMaterialRequestMatch = path.match(/^\/material-requests\/([^/]+)\/reject$/);
+  if (method === "POST" && rejectMaterialRequestMatch) return handleRejectMaterialRequest(context, decodePathSegment(rejectMaterialRequestMatch[1]));
+  const issueMaterialRequestMatch = path.match(/^\/material-requests\/([^/]+)\/issue$/);
+  if (method === "POST" && issueMaterialRequestMatch) return handleIssueMaterialRequest(context, decodePathSegment(issueMaterialRequestMatch[1]));
 
   return fail(404, "NOT_FOUND", "This mock endpoint does not exist.");
 }
