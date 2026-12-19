@@ -1,0 +1,2 @@
+# Optional custom 3D model slot.
+# Place a GLB file at /public/models/factory.glb to override the procedural plant.

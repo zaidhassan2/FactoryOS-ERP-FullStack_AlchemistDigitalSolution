@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-cream: #f1ede3;
+  --color-sand: #d8d2c4;
+  --color-ink: #1a1a1a;
+  --color-muted: #666157;
+  --color-signal: #ff4b1f;
+  --color-amber: #f5b82e;
+  --font-sans: var(--font-outfit), "Outfit", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  background: linear-gradient(160deg, #f1ede3 0%, #eae4d8 42%, #ded8ca 76%, #d8d2c4 100%);
+  color: #1a1a1a;
+  font-family: var(--font-outfit), "Outfit", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Frosted glass card surface used where cards carry content */
+.glass-card {
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    0 18px 40px -24px rgba(26, 24, 20, 0.16),
+    0 1px 0 0 rgba(255, 255, 255, 0.65) inset;
+}
+
+.stage-panel {
+  background: transparent;
+  box-shadow: none;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid #ff4b1f;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
