@@ -6,12 +6,22 @@ import type {
 import { saveMockDatabase } from "@/mocks/store";
 import { isValidDateOnly, todayDateOnly } from "@/lib/dates";
 import {
+  createAssignmentPayloadSchema,
+  createLineIssuePayloadSchema,
+  createMaterialRequestPayloadSchema,
   createOrderPayloadSchema,
   orderStatusPayloadSchema,
-} from "@/lib/validation/orders";
+  resolveLineIssuePayloadSchema,
+  reviewWorkLogRejectSchema,
+} from "@/lib/validation";
 import type {
   BatchPreviewResponse,
+  CreateAssignmentRequest,
+  CreateLineIssueRequest,
+  CreateMaterialRequestRequest,
   CreateOrderRequest,
+  LineSummaryResponse,
+  LineTeamResponse,
   Paginated,
   UpdateOrderStatusRequest,
 } from "@/types/api";
@@ -19,12 +29,15 @@ import type {
   AuditLog,
   Department,
   DepartmentWithRelations,
+  LineIssueWithRelations,
   MaterialRequestStatus,
   MaterialRequestWithRelations,
   OrderStatus,
   OrderStatusHistoryEntry,
   ProductSku,
   ProductSkuWithRelations,
+  ProductionAssignment,
+  ProductionAssignmentWithRelations,
   ProductionLine,
   ProductionLineWithRelations,
   ProductionOrder,
@@ -376,6 +389,38 @@ function toWorkLogWithRelations(
   };
 }
 
+function toAssignmentWithRelations(
+  db: MockDatabase,
+  assignment: ProductionAssignment
+): ProductionAssignmentWithRelations {
+  const worker = db.users.find((item) => item.id === assignment.worker_id);
+  const order = db.production_orders.find((item) => item.id === assignment.production_order_id);
+  const sku = order ? db.products_skus.find((item) => item.id === order.sku_id) : undefined;
+  return {
+    ...assignment,
+    worker_name: worker?.full_name ?? "Unknown worker",
+    order_number: order?.order_number ?? "—",
+    sku_name: sku?.name ?? "Unknown SKU",
+    batch_code: order?.batch_code ?? "—",
+    sku_unit: sku?.unit ?? "pcs",
+  };
+}
+
+function toLineIssueWithRelations(
+  db: MockDatabase,
+  issue: MockDatabase["line_issues"][number]
+): LineIssueWithRelations {
+  const line = db.production_lines.find((item) => item.id === issue.line_id);
+  const reporter = db.users.find((item) => item.id === issue.reported_by);
+  const resolver = issue.resolved_by ? db.users.find((item) => item.id === issue.resolved_by) : undefined;
+  return {
+    ...issue,
+    line_name: line?.name ?? "Unassigned line",
+    reporter_name: reporter?.full_name ?? "Unknown user",
+    resolver_name: resolver?.full_name ?? null,
+  };
+}
+
 function toQcInspectionWithRelations(
   db: MockDatabase,
   inspection: QcInspection
@@ -651,6 +696,7 @@ function validateOrderListQuery(
       filters: {
         status?: OrderStatus;
         departmentId?: string;
+        lineId?: string;
         batch?: string;
         search?: string;
         dateFrom?: string;
@@ -722,6 +768,7 @@ function validateOrderListQuery(
     filters: {
       status,
       departmentId: queryValue(request, "department_id"),
+      lineId: queryValue(request, "line_id"),
       batch: queryValue(request, "batch"),
       search: queryValue(request, "search"),
       dateFrom,
@@ -759,6 +806,9 @@ function handleListOrders(context: FeatureRequestContext): MockHandlerResponse {
   }
   if (filters.departmentId) {
     rows = rows.filter((order) => order.department_id === filters.departmentId);
+  }
+  if (filters.lineId) {
+    rows = rows.filter((order) => order.line_id === filters.lineId);
   }
   if (filters.batch) {
     rows = rows.filter((order) =>
@@ -1164,6 +1214,224 @@ function handleNestedList(
   return ok(paginate(items, page, pageSize));
 }
 
+function supervisorLine(context: FeatureRequestContext): ProductionLine | null {
+  if (context.user.role !== "supervisor" || !context.user.line_id) return null;
+  return context.db.production_lines.find((line) => line.id === context.user.line_id) ?? null;
+}
+
+function scopedLine(context: FeatureRequestContext, requestedLineId?: string): ProductionLine | null {
+  const line = requestedLineId
+    ? context.db.production_lines.find((item) => item.id === requestedLineId)
+    : supervisorLine(context);
+  if (!line) return null;
+  if (context.user.role === "supervisor" && line.id !== context.user.line_id) return null;
+  if (context.user.role === "dept_head" && line.department_id !== context.user.department_id) return null;
+  if (context.user.role === "plant_manager" && requestedLineId) return line;
+  if (context.user.role === "plant_manager" && !requestedLineId) return null;
+  if (context.user.role === "admin") return line;
+  return null;
+}
+
+function scopedOrdersForLine(context: FeatureRequestContext, lineId: string) {
+  return context.db.production_orders.filter((order) => order.line_id === lineId && order.status !== "cancelled");
+}
+
+function handleLineSummary(context: FeatureRequestContext, lineId: string): MockHandlerResponse {
+  const line = scopedLine(context, lineId);
+  if (!line) return fail(403, "FORBIDDEN", "You do not have access to this line summary.");
+  const date = queryValue(context.request, "date") ?? todayDateOnly();
+  const workers = context.db.users.filter((user) => user.role === "worker" && user.line_id === line.id && user.is_active);
+  const workersOnShift = workers.filter((worker) => worker.shift === context.user.shift || context.user.role !== "supervisor").length;
+  const orders = scopedOrdersForLine(context, line.id).filter((order) => order.status === "pending" || order.status === "in_progress");
+  const logs = context.db.work_and_output_logs.filter((log) => log.line_id === line.id && log.work_date === date);
+  const target = orders.reduce((sum, order) => sum + order.target_quantity, 0);
+  const actual = orders.reduce((sum, order) => sum + computeCompletedQuantity(context.db, order.id), 0);
+  const pendingReviews = context.db.work_and_output_logs.filter((log) => log.line_id === line.id && log.status === "submitted").length;
+  const openIssues = context.db.line_issues.filter((issue) => issue.line_id === line.id && issue.status === "open").length;
+  const preview = logs.filter((log) => log.status === "submitted").sort((a, b) => b.submitted_at.localeCompare(a.submitted_at)).slice(0, 5).map((log) => toWorkLogWithRelations(context.db, log));
+  const response: LineSummaryResponse = { workers_on_shift: workersOnShift, orders_in_progress: orders.filter((order) => order.status === "in_progress").length, pending_reviews: pendingReviews, open_issues: openIssues, target_vs_actual: { target, actual }, review_queue_preview: preview };
+  return ok(response);
+}
+
+function handleLineTeam(context: FeatureRequestContext, lineId: string): MockHandlerResponse {
+  const line = scopedLine(context, lineId);
+  if (!line) return fail(403, "FORBIDDEN", "You do not have access to this line team.");
+  const date = queryValue(context.request, "date") ?? todayDateOnly();
+  const shift = queryValue(context.request, "shift");
+  let users = context.db.users.filter((user) => user.line_id === line.id && user.is_active && user.role !== "supervisor");
+  if (shift) users = users.filter((user) => user.shift === shift);
+  const items = users.map((user) => {
+    const attendance = context.db.attendance_records.find((record) => record.user_id === user.id && record.work_date === date);
+    return { user_id: user.id, full_name: user.full_name, role: user.role, shift: user.shift, line_id: user.line_id, line_name: line.name, attendance_status: (attendance?.clock_out ? "present" : attendance?.clock_in ? "clocked_in" : "absent") as "present" | "clocked_in" | "absent" | "leave", clock_in: attendance?.clock_in ?? null, clock_out: attendance?.clock_out ?? null };
+  }).sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const response: LineTeamResponse = { items };
+  return ok(response);
+}
+
+function handleAssignments(context: FeatureRequestContext): MockHandlerResponse {
+  if (!["supervisor", "admin", "dept_head", "plant_manager"].includes(context.user.role)) return fail(403, "FORBIDDEN", "You do not have access to assignments.");
+  const { page, pageSize } = parsePagination(context.request, 20);
+  let rows = context.db.production_assignments;
+  if (context.user.role === "supervisor") rows = rows.filter((row) => row.line_id === context.user.line_id);
+  if (context.user.role === "dept_head") rows = rows.filter((row) => context.db.production_orders.some((order) => order.id === row.production_order_id && order.department_id === context.user.department_id));
+  const status = queryValue(context.request, "status");
+  const workerId = queryValue(context.request, "worker_id");
+  const orderId = queryValue(context.request, "production_order_id");
+  if (status) rows = rows.filter((row) => row.status === status);
+  if (workerId) rows = rows.filter((row) => row.worker_id === workerId);
+  if (orderId) rows = rows.filter((row) => row.production_order_id === orderId);
+  const items = rows.slice().sort((a, b) => b.assigned_at.localeCompare(a.assigned_at)).map((row) => toAssignmentWithRelations(context.db, row));
+  return ok(paginate(items, page, pageSize));
+}
+
+function handleCreateAssignment(context: FeatureRequestContext): MockHandlerResponse {
+  if (context.user.role !== "supervisor" && context.user.role !== "admin") return fail(403, "FORBIDDEN", "Only supervisors and admins can assign work.");
+  const parsed = createAssignmentPayloadSchema.safeParse(context.request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const payload: CreateAssignmentRequest = parsed.data;
+  const order = context.db.production_orders.find((item) => item.id === payload.production_order_id);
+  const worker = context.db.users.find((item) => item.id === payload.worker_id);
+  if (!order || (order.status === "completed" || order.status === "cancelled")) return validationFail({ production_order_id: "Choose an active production order." });
+  if (context.user.role === "supervisor" && order.line_id !== context.user.line_id) return fail(403, "FORBIDDEN", "You can only assign work on your line.");
+  if (!worker || worker.role !== "worker" || !worker.is_active || worker.line_id !== order.line_id) return validationFail({ worker_id: "Choose an active worker on this line." });
+  const remaining = Math.max(0, order.target_quantity - computeCompletedQuantity(context.db, order.id));
+  const assigned = context.db.production_assignments.filter((item) => item.production_order_id === order.id && item.status === "assigned").reduce((sum, item) => sum + item.unit_target, 0);
+  if (payload.unit_target > remaining - assigned) return fail(409, "CONFLICT", "Unit target exceeds the remaining order quantity.");
+  const timestamp = new Date().toISOString();
+  const assignment: ProductionAssignment = { id: crypto.randomUUID(), production_order_id: order.id, worker_id: worker.id, line_id: order.line_id, unit_target: payload.unit_target, status: "assigned", assigned_by: context.user.id, assigned_at: timestamp, completed_at: null };
+  context.db.production_assignments.push(assignment);
+  context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "assignment.created", table_name: "production_assignments", target_id: assignment.id, details: { order_number: order.order_number, worker_id: worker.id, unit_target: payload.unit_target }, created_at: timestamp });
+  saveMockDatabase(context.db);
+  return ok(toAssignmentWithRelations(context.db, assignment), 201);
+}
+
+function handleWorkLogs(context: FeatureRequestContext): MockHandlerResponse {
+  if (!["supervisor", "admin", "qc_inspector", "plant_manager", "dept_head"].includes(context.user.role)) return fail(403, "FORBIDDEN", "You do not have access to work logs.");
+  const { page, pageSize } = parsePagination(context.request, 20);
+  const status = queryValue(context.request, "status");
+  const workerId = queryValue(context.request, "worker_id");
+  const batch = queryValue(context.request, "batch");
+  const search = queryValue(context.request, "search");
+  let rows = context.db.work_and_output_logs;
+  if (context.user.role === "supervisor") rows = rows.filter((row) => row.line_id === context.user.line_id);
+  if (context.user.role === "dept_head") rows = rows.filter((row) => context.db.production_orders.some((order) => order.id === row.production_order_id && order.department_id === context.user.department_id));
+  if (status) rows = rows.filter((row) => row.status === status);
+  if (workerId) rows = rows.filter((row) => row.worker_id === workerId);
+  if (batch) rows = rows.filter((row) => includesInsensitive(row.batch_code, batch));
+  if (search) rows = rows.filter((row) => includesInsensitive(row.batch_code, search) || includesInsensitive(toWorkLogWithRelations(context.db, row).order_number, search) || includesInsensitive(row.worker_id, search));
+  const items = sortBySubmittedAtDesc(rows).map((row) => toWorkLogWithRelations(context.db, row));
+  return ok(paginate(items, page, pageSize));
+}
+
+function handleReviewWorkLog(context: FeatureRequestContext, id: string, approve: boolean): MockHandlerResponse {
+  if (context.user.role !== "supervisor" && context.user.role !== "admin") return fail(403, "FORBIDDEN", "Only supervisors and admins can review work logs.");
+  const log = context.db.work_and_output_logs.find((item) => item.id === id);
+  if (!log) return fail(404, "NOT_FOUND", "Work log not found.");
+  if (context.user.role === "supervisor" && log.line_id !== context.user.line_id) return fail(403, "FORBIDDEN", "You can only review logs on your line.");
+  if (log.status !== "submitted") return fail(409, "CONFLICT", "This work log has already been reviewed.");
+  if (log.worker_id === context.user.id) return fail(403, "FORBIDDEN", "You cannot review your own work log.");
+  const timestamp = new Date().toISOString();
+  if (approve) {
+    log.status = "approved";
+    log.rejection_reason = null;
+    context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "work_log.approved", table_name: "work_and_output_logs", target_id: log.id, details: { units_completed: log.units_completed }, created_at: timestamp });
+  } else {
+    const parsed = reviewWorkLogRejectSchema.safeParse(context.request.body);
+    if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+    log.status = "rejected";
+    log.rejection_reason = parsed.data.reason;
+    context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "work_log.rejected", table_name: "work_and_output_logs", target_id: log.id, details: { reason: parsed.data.reason }, created_at: timestamp });
+  }
+  log.reviewed_by = context.user.id;
+  log.reviewed_at = timestamp;
+  saveMockDatabase(context.db);
+  return ok(toWorkLogWithRelations(context.db, log));
+}
+
+function handleMaterialRequests(context: FeatureRequestContext): MockHandlerResponse {
+  if (!["supervisor", "admin", "dept_head", "plant_manager", "inventory_manager"].includes(context.user.role)) return fail(403, "FORBIDDEN", "You do not have access to material requests.");
+  const { page, pageSize } = parsePagination(context.request, 20);
+  let rows = context.db.material_requests;
+  if (context.user.role === "supervisor") rows = rows.filter((row) => row.line_id === context.user.line_id);
+  if (context.user.role === "dept_head") rows = rows.filter((row) => context.db.production_orders.some((order) => order.id === row.production_order_id && order.department_id === context.user.department_id));
+  const status = queryValue(context.request, "status");
+  if (status) rows = rows.filter((row) => row.status === status);
+  const items = sortByCreatedAtDesc(rows).map((row) => mapMaterialRequest(context.db, row));
+  return ok(paginate(items, page, pageSize));
+}
+
+function handleCreateMaterialRequest(context: FeatureRequestContext): MockHandlerResponse {
+  if (context.user.role !== "supervisor" && context.user.role !== "admin") return fail(403, "FORBIDDEN", "Only supervisors and admins can request materials.");
+  const parsed = createMaterialRequestPayloadSchema.safeParse(context.request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const payload: CreateMaterialRequestRequest = parsed.data;
+  const order = context.db.production_orders.find((item) => item.id === payload.production_order_id);
+  const item = context.db.inventory_items.find((inventoryItem) => inventoryItem.id === payload.inventory_item_id);
+  if (!order || order.status === "completed" || order.status === "cancelled") return validationFail({ production_order_id: "Choose an active production order." });
+  if (context.user.role === "supervisor" && order.line_id !== context.user.line_id) return fail(403, "FORBIDDEN", "You can only request materials for your line.");
+  if (!item || item.item_type !== "raw_material") return validationFail({ inventory_item_id: "Choose a raw material item." });
+  const timestamp = new Date().toISOString();
+  const requestRow: MockDatabase["material_requests"][number] = { id: crypto.randomUUID(), production_order_id: order.id, inventory_item_id: item.id, requested_by: context.user.id, line_id: order.line_id, quantity_requested: payload.quantity_requested, quantity_issued: 0, status: "requested", rejection_reason: null, notes: payload.notes ?? null, created_at: timestamp, updated_at: timestamp, decided_by: null };
+  context.db.material_requests.push(requestRow);
+  context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "material_request.created", table_name: "material_requests", target_id: requestRow.id, details: { order_number: order.order_number, quantity_requested: payload.quantity_requested }, created_at: timestamp });
+  saveMockDatabase(context.db);
+  return ok(mapMaterialRequest(context.db, requestRow), 201);
+}
+
+function handleLineIssues(context: FeatureRequestContext): MockHandlerResponse {
+  if (!["supervisor", "admin", "dept_head", "plant_manager"].includes(context.user.role)) return fail(403, "FORBIDDEN", "You do not have access to line issues.");
+  const { page, pageSize } = parsePagination(context.request, 20);
+  let rows = context.db.line_issues;
+  if (context.user.role === "supervisor") rows = rows.filter((row) => row.line_id === context.user.line_id);
+  if (context.user.role === "dept_head") rows = rows.filter((row) => context.db.production_lines.some((line) => line.id === row.line_id && line.department_id === context.user.department_id));
+  const status = queryValue(context.request, "status");
+  const severity = queryValue(context.request, "severity");
+  const issueType = queryValue(context.request, "issue_type");
+  if (status) rows = rows.filter((row) => row.status === status);
+  if (severity) rows = rows.filter((row) => row.severity === severity);
+  if (issueType) rows = rows.filter((row) => row.issue_type === issueType);
+  const items = sortByCreatedAtDesc(rows).map((row) => toLineIssueWithRelations(context.db, row));
+  return ok(paginate(items, page, pageSize));
+}
+
+function handleCreateLineIssue(context: FeatureRequestContext): MockHandlerResponse {
+  if (context.user.role !== "supervisor" && context.user.role !== "admin") return fail(403, "FORBIDDEN", "Only supervisors and admins can report line issues.");
+  const parsed = createLineIssuePayloadSchema.safeParse(context.request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const payload: CreateLineIssueRequest = parsed.data;
+  const line = scopedLine(context, payload.line_id ?? context.user.line_id ?? undefined);
+  if (!line) return fail(403, "FORBIDDEN", "Choose a line you can access.");
+  if (context.user.role === "supervisor" && line.id !== context.user.line_id) return fail(403, "FORBIDDEN", "You can only report issues on your line.");
+  const timestamp = new Date().toISOString();
+  const issue: MockDatabase["line_issues"][number] = { id: crypto.randomUUID(), line_id: line.id, production_order_id: payload.production_order_id ?? null, issue_type: payload.issue_type, severity: payload.severity, title: payload.title ?? null, notes: payload.notes, status: "open", escalated: false, escalation_note: null, escalated_at: null, resolution_note: null, reported_by: context.user.id, resolved_by: null, created_at: timestamp, resolved_at: null };
+  context.db.line_issues.push(issue);
+  context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "line_issue.created", table_name: "line_issues", target_id: issue.id, details: { line_id: line.id, severity: issue.severity }, created_at: timestamp });
+  saveMockDatabase(context.db);
+  return ok(toLineIssueWithRelations(context.db, issue), 201);
+}
+
+function handleResolveLineIssue(context: FeatureRequestContext, id: string): MockHandlerResponse {
+  const issue = context.db.line_issues.find((item) => item.id === id);
+  if (!issue) return fail(404, "NOT_FOUND", "Line issue not found.");
+  if (!["supervisor", "admin", "dept_head"].includes(context.user.role)) return fail(403, "FORBIDDEN", "You cannot resolve this issue.");
+  if (context.user.role === "supervisor" && issue.line_id !== context.user.line_id) return fail(403, "FORBIDDEN", "You can only resolve issues on your line.");
+  if (context.user.role === "dept_head") {
+    const line = context.db.production_lines.find((item) => item.id === issue.line_id);
+    if (!line || line.department_id !== context.user.department_id) return fail(403, "FORBIDDEN", "You can only resolve issues in your department.");
+  }
+  if (issue.status !== "open") return fail(409, "CONFLICT", "This issue is already resolved.");
+  const parsed = resolveLineIssuePayloadSchema.safeParse(context.request.body);
+  if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
+  const timestamp = new Date().toISOString();
+  issue.status = "resolved";
+  issue.resolution_note = parsed.data.resolution_note;
+  issue.resolved_by = context.user.id;
+  issue.resolved_at = timestamp;
+  context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "line_issue.resolved", table_name: "line_issues", target_id: issue.id, details: { resolution_note: parsed.data.resolution_note }, created_at: timestamp });
+  saveMockDatabase(context.db);
+  return ok(toLineIssueWithRelations(context.db, issue));
+}
+
 function handleUsersList(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
   if (!USER_LIST_ROLES.includes(user.role)) {
@@ -1344,6 +1612,28 @@ export function handleFeatureRequest(
         | "stock-movements"
     );
   }
+
+  const lineMatch = path.match(/^\/lines\/([^/]+)\/(summary|team)$/);
+  if (method === "GET" && lineMatch) {
+    const lineId = decodePathSegment(lineMatch[1]);
+    return lineMatch[2] === "summary"
+      ? handleLineSummary(context, lineId)
+      : handleLineTeam(context, lineId);
+  }
+
+  if (method === "GET" && path === "/assignments") return handleAssignments(context);
+  if (method === "POST" && path === "/assignments") return handleCreateAssignment(context);
+  if (method === "GET" && path === "/work-logs") return handleWorkLogs(context);
+  const approveMatch = path.match(/^\/work-logs\/([^/]+)\/approve$/);
+  if (method === "POST" && approveMatch) return handleReviewWorkLog(context, decodePathSegment(approveMatch[1]), true);
+  const rejectMatch = path.match(/^\/work-logs\/([^/]+)\/reject$/);
+  if (method === "POST" && rejectMatch) return handleReviewWorkLog(context, decodePathSegment(rejectMatch[1]), false);
+  if (method === "GET" && path === "/material-requests") return handleMaterialRequests(context);
+  if (method === "POST" && path === "/material-requests") return handleCreateMaterialRequest(context);
+  if (method === "GET" && path === "/line-issues") return handleLineIssues(context);
+  if (method === "POST" && path === "/line-issues") return handleCreateLineIssue(context);
+  const resolveMatch = path.match(/^\/line-issues\/([^/]+)\/resolve$/);
+  if (method === "POST" && resolveMatch) return handleResolveLineIssue(context, decodePathSegment(resolveMatch[1]));
 
   const detailMatch = path.match(/^\/production-orders\/([^/]+)$/);
   if (method === "GET" && detailMatch) {

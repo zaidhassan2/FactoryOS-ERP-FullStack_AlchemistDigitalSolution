@@ -40,11 +40,12 @@ export function canTransitionOrder(
 
 export function canReviewWorkLog(
   role: RoleKey,
-  status: WorkLogStatus
+  status: WorkLogStatus,
+  reviewerId?: string | null,
+  workerId?: string | null
 ): boolean {
-  return (
-    status === "submitted" && (role === "supervisor" || role === "admin")
-  );
+  if (status !== "submitted" || (role !== "supervisor" && role !== "admin")) return false;
+  return !reviewerId || reviewerId !== workerId;
 }
 
 const MATERIAL_REQUEST_TRANSITIONS: Record<

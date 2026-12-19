@@ -29,6 +29,7 @@ export interface OrderListQuery {
   page_size?: number;
   status?: OrderStatus;
   department_id?: string;
+  line_id?: string;
   batch?: string;
   search?: string;
   date_from?: string;
@@ -66,6 +67,7 @@ export const ordersService = {
           page_size: params.page_size,
           status: params.status,
           department_id: params.department_id,
+          line_id: params.line_id,
           batch: params.batch,
           search: params.search,
           date_from: params.date_from,

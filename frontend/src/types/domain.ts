@@ -322,11 +322,25 @@ export interface ProductionOrderDetail extends ProductionOrderWithRelations {
   status_history: OrderStatusHistoryEntry[];
 }
 
+export interface ProductionAssignmentWithRelations extends ProductionAssignment {
+  worker_name: string;
+  order_number: string;
+  sku_name: string;
+  batch_code: string;
+  sku_unit: Unit;
+}
+
 export interface WorkLogWithRelations extends WorkAndOutputLog {
   worker_name: string;
   reviewer_name: string | null;
   sku_name: string;
   order_number: string;
+}
+
+export interface LineIssueWithRelations extends LineIssue {
+  line_name: string;
+  reporter_name: string;
+  resolver_name: string | null;
 }
 
 export interface QcInspectionWithRelations extends QcInspection {
