@@ -20,10 +20,12 @@ import {
   createMaterialRequestFormSchema,
   createLineIssuePayloadSchema,
   resolveLineIssuePayloadSchema,
+  escalateLineIssuePayloadSchema,
   type CreateMaterialRequestFormValues,
   type CreateMaterialRequestPayload,
   type CreateLineIssuePayload,
 } from "@/lib/validation/supervisor";
+import type { EscalateLineIssueRequest } from "@/types/api";
 import { applyServerFieldErrors } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api-error";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -34,6 +36,7 @@ import { Select } from "@/components/ui/Select";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Tabs } from "@/components/ui/Tabs";
 import { formatDateTime } from "@/lib/utils";
 import type { MaterialRequestWithRelations, LineIssueWithRelations } from "@/types/domain";
 
@@ -97,7 +100,12 @@ const issueColumns: DataTableColumn<LineIssueWithRelations>[] = [
   {
     key: "status",
     header: "Status",
-    render: (row) => <StatusBadge status={row.status} />,
+    render: (row) => (
+      <div className="flex items-center gap-1.5">
+        <StatusBadge status={row.status} />
+        {row.escalated && <StatusBadge status="submitted" label="Escalated" />}
+      </div>
+    ),
   },
   {
     key: "reported",
@@ -239,14 +247,23 @@ function IssueActions({ row }: { row: LineIssueWithRelations }) {
   const escalate = useEscalateLineIssue();
   const resolve = useResolveLineIssue();
   const {
-    register,
-    handleSubmit,
-    reset,
-    setError,
-    formState: { errors },
+    register: registerResolve,
+    handleSubmit: handleResolveSubmit,
+    reset: resetResolve,
+    setError: setResolveError,
+    formState: { errors: resolveErrors },
   } = useForm<{ resolution_note: string }>({
     resolver: zodResolver(resolveLineIssuePayloadSchema),
     defaultValues: { resolution_note: "" },
+  });
+  const {
+    register: registerEscalate,
+    handleSubmit: handleEscalateSubmit,
+    reset: resetEscalate,
+    formState: { errors: escalateErrors },
+  } = useForm<EscalateLineIssueRequest>({
+    resolver: zodResolver(escalateLineIssuePayloadSchema),
+    defaultValues: { note: "" },
   });
   if (row.status !== "open") return null;
   function submitResolve(values: { resolution_note: string }) {
@@ -256,12 +273,30 @@ function IssueActions({ row }: { row: LineIssueWithRelations }) {
         onSuccess: () => {
           toast.success("Issue resolved");
           setResolveOpen(false);
-          reset();
+          resetResolve();
         },
         onError: (error) => {
-          if (!applyServerFieldErrors(error, setError as (field: string, message: string) => void))
+          if (
+            !applyServerFieldErrors(
+              error,
+              setResolveError as (field: string, message: string) => void,
+            )
+          )
             toast.error(getErrorMessage(error));
         },
+      },
+    );
+  }
+  function submitEscalate(values: EscalateLineIssueRequest) {
+    escalate.mutate(
+      { id: row.id, payload: values },
+      {
+        onSuccess: () => {
+          toast.success("Issue escalated");
+          setEscalateOpen(false);
+          resetEscalate();
+        },
+        onError: (error) => toast.error(getErrorMessage(error)),
       },
     );
   }
@@ -270,23 +305,12 @@ function IssueActions({ row }: { row: LineIssueWithRelations }) {
       <Button
         size="sm"
         variant="secondary"
-        onClick={() =>
-          escalate.mutate(
-            { id: row.id, payload: {} },
-            {
-              onSuccess: () => {
-                toast.success("Issue escalated");
-                setEscalateOpen(false);
-              },
-              onError: (error) => toast.error(getErrorMessage(error)),
-            },
-          )
-        }
-        loading={escalate.isPending}
-        disabled={row.escalated || resolve.isPending}
+        onClick={() => setEscalateOpen(true)}
+        disabled={row.escalated || escalate.isPending || resolve.isPending}
       >
-        Escalate
+        {row.escalated ? "Escalated" : "Escalate"}
       </Button>
+      {row.escalated && <StatusBadge status="submitted" label="Escalated" />}
       <Button
         size="sm"
         onClick={() => setResolveOpen(true)}
@@ -315,18 +339,18 @@ function IssueActions({ row }: { row: LineIssueWithRelations }) {
           </>
         }
       >
-        <form id={`resolve-${row.id}`} onSubmit={handleSubmit(submitResolve)}>
+        <form id={`resolve-${row.id}`} onSubmit={handleResolveSubmit(submitResolve)}>
           <FormField
             label="Resolution note"
             htmlFor={`resolution-${row.id}`}
-            error={errors.resolution_note?.message}
+            error={resolveErrors.resolution_note?.message}
             required
           >
             <Textarea
               id={`resolution-${row.id}`}
               rows={4}
-              {...register("resolution_note")}
-              invalid={Boolean(errors.resolution_note)}
+              {...registerResolve("resolution_note")}
+              invalid={Boolean(resolveErrors.resolution_note)}
             />
           </FormField>
         </form>
@@ -346,29 +370,35 @@ function IssueActions({ row }: { row: LineIssueWithRelations }) {
             >
               Cancel
             </Button>
-            <Button
-              onClick={() =>
-                escalate.mutate(
-                  { id: row.id, payload: {} },
-                  {
-                    onSuccess: () => {
-                      toast.success("Issue escalated");
-                      setEscalateOpen(false);
-                    },
-                    onError: (error) => toast.error(getErrorMessage(error)),
-                  },
-                )
-              }
-              loading={escalate.isPending}
-            >
+            <Button type="submit" form={`escalate-${row.id}`} loading={escalate.isPending}>
               Escalate
             </Button>
           </>
         }
       >
-        <p className="text-sm text-[#666157]">
-          This marks the issue as escalated for department review.
-        </p>
+        <form
+          id={`escalate-${row.id}`}
+          onSubmit={handleEscalateSubmit(submitEscalate)}
+          className="space-y-4"
+        >
+          <p className="text-sm text-[#666157]">
+            This marks the issue as escalated for department review.
+          </p>
+          <FormField
+            label="Escalation note"
+            htmlFor={`escalate-note-${row.id}`}
+            error={escalateErrors.note?.message}
+            hint="Optional context for the department head."
+          >
+            <Textarea
+              id={`escalate-note-${row.id}`}
+              rows={3}
+              maxLength={300}
+              {...registerEscalate("note")}
+              invalid={Boolean(escalateErrors.note)}
+            />
+          </FormField>
+        </form>
       </Modal>
     </div>
   );
@@ -535,22 +565,16 @@ export function SupervisorRequestsPage() {
           tab === "materials" ? <MaterialForm lineId={lineId} /> : <IssueForm lineId={lineId} />
         }
       />
-      <div className="flex gap-2" role="tablist" aria-label="Request types">
-        <Button
-          variant={tab === "materials" ? "primary" : "secondary"}
-          size="sm"
-          onClick={() => setTab("materials")}
-        >
-          Material requests
-        </Button>
-        <Button
-          variant={tab === "issues" ? "primary" : "secondary"}
-          size="sm"
-          onClick={() => setTab("issues")}
-        >
-          Line issues
-        </Button>
-      </div>
+      <Tabs
+        tabs={[
+          { key: "materials", label: "Material requests" },
+          { key: "issues", label: "Line issues" },
+        ]}
+        activeKey={tab}
+        onChange={(key) => setTab(key as "materials" | "issues")}
+        ariaLabel="Request types"
+        variant="pill"
+      />
       {tab === "materials" ? (
         <>
           <DataTable

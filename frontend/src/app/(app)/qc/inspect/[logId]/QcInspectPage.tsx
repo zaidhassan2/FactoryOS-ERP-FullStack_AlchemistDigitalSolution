@@ -6,7 +6,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useQcQueueDetail, useCreateQcInspection } from "@/hooks/useQc";
-import { createQcInspectionFormSchema, type CreateQcInspectionFormValues, type CreateQcInspectionPayload } from "@/lib/validation/qc";
+import {
+  createQcInspectionFormSchema,
+  type CreateQcInspectionFormValues,
+  type CreateQcInspectionPayload,
+} from "@/lib/validation/qc";
 import { applyServerFieldErrors } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api-error";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -38,7 +42,13 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
   const detailQuery = useQcQueueDetail(logId);
   const createInspection = useCreateQcInspection();
 
-  const { register, handleSubmit, watch, setError, formState: { errors } } = useForm<CreateQcInspectionFormValues>({
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setError,
+    formState: { errors },
+  } = useForm<CreateQcInspectionFormValues>({
     resolver: zodResolver(createQcInspectionFormSchema),
     defaultValues: {
       passed_units: "0",
@@ -103,7 +113,10 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
   if (detailQuery.error) {
     return (
       <div className="glass-card rounded-3xl p-8">
-        <ErrorState description="Unable to load inspection details." onRetry={() => void detailQuery.refetch()} />
+        <ErrorState
+          description="Unable to load inspection details."
+          onRetry={() => void detailQuery.refetch()}
+        />
       </div>
     );
   }
@@ -118,7 +131,9 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
           <div className="text-center">
             <h2 className="text-xl font-light text-[#1A1A1A]">Already inspected</h2>
             <p className="mt-2 text-sm text-[#666157]">This work log has already been inspected.</p>
-            <Button className="mt-4" onClick={() => router.push("/qc")}>Back to queue</Button>
+            <Button className="mt-4" onClick={() => router.push("/qc")}>
+              Back to queue
+            </Button>
           </div>
         </div>
       </div>
@@ -133,7 +148,9 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
         actions={
           <div className="flex items-center gap-3">
             {detail.is_reinspection && (
-              <span className="rounded-full bg-[#F5B82E]/20 px-3 py-1 text-xs font-medium text-[#1A1A1A]">Re-inspection</span>
+              <span className="rounded-full bg-[#F5B82E]/20 px-3 py-1 text-xs font-medium text-[#1A1A1A]">
+                Re-inspection
+              </span>
             )}
             <Button variant="secondary" onClick={() => router.push("/qc")}>
               Back to queue
@@ -158,13 +175,21 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
             <p className="mt-1 text-sm font-normal text-[#1A1A1A]">{detail.work_log.worker_name}</p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#666157]">Submitted</p>
-            <p className="mt-1 text-sm font-normal tabular-nums text-[#1A1A1A]">{submittedUnits} units</p>
+            <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#666157]">
+              Submitted
+            </p>
+            <p className="mt-1 text-sm font-normal tabular-nums text-[#1A1A1A]">
+              {submittedUnits} units
+            </p>
           </div>
         </div>
         <div className="mt-4 border-t border-[#1A1A1A]/10 pt-4">
-          <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#666157]">Approved at</p>
-          <p className="mt-1 text-sm text-[#1A1A1A]">{formatDateTime(detail.work_log.reviewed_at ?? detail.work_log.submitted_at)}</p>
+          <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#666157]">
+            Approved at
+          </p>
+          <p className="mt-1 text-sm text-[#1A1A1A]">
+            {formatDateTime(detail.work_log.reviewed_at ?? detail.work_log.submitted_at)}
+          </p>
         </div>
       </div>
 
@@ -172,7 +197,12 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
         <h2 className="text-base font-normal text-[#1A1A1A]">Inspection result</h2>
         <div className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Passed units" htmlFor="passed" error={errors.passed_units?.message} required>
+            <FormField
+              label="Passed units"
+              htmlFor="passed"
+              error={errors.passed_units?.message}
+              required
+            >
               <Input
                 id="passed"
                 type="number"
@@ -182,7 +212,12 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
                 invalid={Boolean(errors.passed_units)}
               />
             </FormField>
-            <FormField label="Defective units" htmlFor="defective" error={errors.defective_units?.message} required>
+            <FormField
+              label="Defective units"
+              htmlFor="defective"
+              error={errors.defective_units?.message}
+              required
+            >
               <Input
                 id="defective"
                 type="number"
@@ -194,13 +229,20 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
             </FormField>
           </div>
 
-          <div className={`rounded-xl border px-4 py-3 text-sm ${unitsToAccountFor === 0 ? "border-[#3F7D58]/30 bg-[#3F7D58]/10 text-[#3F7D58]" : "border-[#C2331A]/30 bg-[#C2331A]/10 text-[#C2331A]"}`}>
+          <div
+            className={`rounded-xl border px-4 py-3 text-sm ${unitsToAccountFor === 0 ? "border-[#3F7D58]/30 bg-[#3F7D58]/10 text-[#3F7D58]" : "border-[#C2331A]/30 bg-[#C2331A]/10 text-[#C2331A]"}`}
+          >
             Units to account for: {unitsToAccountFor} (must be 0)
           </div>
 
           {defectiveUnits > 0 && (
             <>
-              <FormField label="Defect reason" htmlFor="defect-reason" error={errors.defect_reason?.message} required>
+              <FormField
+                label="Defect reason"
+                htmlFor="defect-reason"
+                error={errors.defect_reason?.message}
+                required
+              >
                 <Select
                   id="defect-reason"
                   {...register("defect_reason")}
@@ -210,13 +252,21 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
                 />
               </FormField>
               {defectReason === "other" && (
-                <FormField label="Defect notes" htmlFor="defect-notes" error={errors.defect_notes?.message} required>
+                <FormField
+                  label="Defect notes"
+                  htmlFor="defect-notes"
+                  error={errors.defect_notes?.message}
+                  required
+                >
                   <Textarea
                     id="defect-notes"
                     rows={3}
                     {...register("defect_notes")}
                     invalid={Boolean(errors.defect_notes)}
-                    aria-describedby={formFieldDescribedBy("defect-notes", errors.defect_notes?.message)}
+                    aria-describedby={formFieldDescribedBy(
+                      "defect-notes",
+                      errors.defect_notes?.message,
+                    )}
                     placeholder="Describe the defect (min 5 characters)"
                   />
                 </FormField>

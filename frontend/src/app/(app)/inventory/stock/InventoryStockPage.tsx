@@ -19,6 +19,7 @@ import { FormField, Input, Textarea, formFieldDescribedBy } from "@/components/u
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Tabs } from "@/components/ui/Tabs";
 import { ImageSlot } from "@/components/ImageSlot";
 import type { InventoryItemWithRelations } from "@/types/domain";
 
@@ -192,28 +193,19 @@ export function InventoryStockPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Stock" description="Raw materials and finished goods inventory." />
-      <div className="flex gap-2" role="tablist" aria-label="Stock types">
-        <Button
-          variant={tab === "raw" ? "primary" : "secondary"}
-          size="sm"
-          onClick={() => {
-            setTab("raw");
-            setPage(1);
-          }}
-        >
-          Raw materials
-        </Button>
-        <Button
-          variant={tab === "finished" ? "primary" : "secondary"}
-          size="sm"
-          onClick={() => {
-            setTab("finished");
-            setPage(1);
-          }}
-        >
-          Finished goods
-        </Button>
-      </div>
+      <Tabs
+        tabs={[
+          { key: "raw", label: "Raw materials" },
+          { key: "finished", label: "Finished goods" },
+        ]}
+        activeKey={tab}
+        onChange={(key) => {
+          setTab(key as "raw" | "finished");
+          setPage(1);
+        }}
+        ariaLabel="Stock types"
+        variant="pill"
+      />
       <div className="flex flex-wrap items-center gap-3">
         <FormField label="Search" htmlFor="stock-search">
           <Input

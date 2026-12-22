@@ -7,23 +7,21 @@ const resolutionNote = z
   .min(5, "Resolution note must be at least 5 characters")
   .max(500, "Resolution note must be at most 500 characters");
 
+// "" means keep the current value; "null" means explicitly unassign.
+const assignmentChoice = z.string().trim();
+
 export const resolveLineIssueFormSchema = z.object({
   resolution_note: resolutionNote,
 });
 export type ResolveLineIssueFormValues = z.infer<typeof resolveLineIssueFormSchema>;
 
-export const resolveLineIssuePayloadSchema = z.object({
-  resolution_note: resolutionNote,
-});
-export type ResolveLineIssuePayload = z.infer<typeof resolveLineIssuePayloadSchema>;
-
 export const updateUserAssignmentFormSchema = z
   .object({
-    line_id: z.string().trim().optional(),
-    shift: z.enum(["morning", "evening", "night"]).optional(),
+    line_id: assignmentChoice,
+    shift: assignmentChoice,
   })
-  .refine((values) => values.line_id !== undefined || values.shift !== undefined, {
-    message: "Provide at least one field to update.",
+  .refine((values) => values.line_id !== "" || values.shift !== "", {
+    message: "Choose a line or shift to update.",
   });
 export type UpdateUserAssignmentFormValues = z.infer<typeof updateUserAssignmentFormSchema>;
 

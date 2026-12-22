@@ -1,4 +1,5 @@
 import type { MockDatabase, MockHandlerRequest, MockHandlerResponse } from "@/mocks/types";
+import { attendanceStatusFor, isAttendedStatus } from "@/mocks/attendance";
 import { saveMockDatabase } from "@/mocks/store";
 import { addDaysDateOnly, isValidDateOnly, todayDateOnly } from "@/lib/dates";
 import {
@@ -49,10 +50,7 @@ import type {
   UpdateOrderStatusRequest,
   WorkerShiftResponse,
 } from "@/types/api";
-import type {
-  DepartmentOverviewResponse,
-  DepartmentPeopleResponse,
-} from "@/services/department";
+import type { DepartmentOverviewResponse, DepartmentPeopleResponse } from "@/services/department";
 import type {
   AttendanceRecord,
   AuditLog,
@@ -1202,6 +1200,7 @@ function handleLineTeam(context: FeatureRequestContext, lineId: string): MockHan
       const attendance = context.db.attendance_records.find(
         (record) => record.user_id === user.id && record.work_date === date,
       );
+      const status = attendanceStatusFor(context.db, user.id, date);
       return {
         user_id: user.id,
         full_name: user.full_name,
@@ -1209,11 +1208,7 @@ function handleLineTeam(context: FeatureRequestContext, lineId: string): MockHan
         shift: user.shift,
         line_id: user.line_id,
         line_name: line.name,
-        attendance_status: (attendance?.clock_out
-          ? "present"
-          : attendance?.clock_in
-            ? "clocked_in"
-            : "absent") as "present" | "clocked_in" | "absent" | "leave",
+        attendance_status: status,
         clock_in: attendance?.clock_in ?? null,
         clock_out: attendance?.clock_out ?? null,
       };
@@ -1513,9 +1508,14 @@ function handleLineIssues(context: FeatureRequestContext): MockHandlerResponse {
   const status = queryValue(context.request, "status");
   const severity = queryValue(context.request, "severity");
   const issueType = queryValue(context.request, "issue_type");
+  const lineId = queryValue(context.request, "line_id");
+  const escalated = queryValue(context.request, "escalated");
   if (status) rows = rows.filter((row) => row.status === status);
   if (severity) rows = rows.filter((row) => row.severity === severity);
   if (issueType) rows = rows.filter((row) => row.issue_type === issueType);
+  if (lineId) rows = rows.filter((row) => row.line_id === lineId);
+  if (escalated === "true") rows = rows.filter((row) => row.escalated);
+  if (escalated === "false") rows = rows.filter((row) => !row.escalated);
   const items = sortByCreatedAtDesc(rows).map((row) => toLineIssueWithRelations(context.db, row));
   return ok(paginate(items, page, pageSize));
 }
@@ -1594,6 +1594,45 @@ function handleResolveLineIssue(context: FeatureRequestContext, id: string): Moc
     table_name: "line_issues",
     target_id: issue.id,
     details: { resolution_note: parsed.data.resolution_note },
+    created_at: timestamp,
+  });
+  saveMockDatabase(context.db);
+  return ok(toLineIssueWithRelations(context.db, issue));
+}
+
+function handleEscalateLineIssue(context: FeatureRequestContext, id: string): MockHandlerResponse {
+  const issue = context.db.line_issues.find((item) => item.id === id);
+  if (!issue) return fail(404, "NOT_FOUND", "Line issue not found.");
+  if (!["supervisor", "admin"].includes(context.user.role)) {
+    return fail(403, "FORBIDDEN", "Only supervisors and admins can escalate issues.");
+  }
+  if (context.user.role === "supervisor" && issue.line_id !== context.user.line_id) {
+    return fail(403, "FORBIDDEN", "You can only escalate issues on your line.");
+  }
+  if (issue.status !== "open") {
+    return fail(409, "CONFLICT", "Only open issues can be escalated.");
+  }
+  if (issue.escalated) {
+    return fail(409, "CONFLICT", "This issue has already been escalated.");
+  }
+  const body = context.request.body as { note?: string } | undefined;
+  const note = typeof body?.note === "string" ? body.note.trim() : "";
+  if (note.length > 300) {
+    return validationFail({ note: "Escalation note must be at most 300 characters." });
+  }
+  const timestamp = new Date().toISOString();
+  issue.escalated = true;
+  issue.escalated_at = timestamp;
+  issue.escalation_note = note.length > 0 ? note : null;
+  context.db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: context.user.id,
+    actor_name: context.user.full_name,
+    actor_role: context.user.role,
+    action: "line_issue.escalated",
+    table_name: "line_issues",
+    target_id: issue.id,
+    details: { escalation_note: issue.escalation_note },
     created_at: timestamp,
   });
   saveMockDatabase(context.db);
@@ -2996,8 +3035,33 @@ function handleUpdateUserAssignment(
       if (user.role === "dept_head" && line.department_id !== user.department_id) {
         return fail(403, "FORBIDDEN", "You can only assign workers to lines in your department.");
       }
+      // Block reassignment while the worker has an open assignment on another line.
+      const conflicting = db.production_assignments.some((assignment) => {
+        if (assignment.worker_id !== targetUser.id || assignment.status !== "assigned") {
+          return false;
+        }
+        const order = db.production_orders.find((o) => o.id === assignment.production_order_id);
+        return order?.line_id !== lineId;
+      });
+      if (conflicting) {
+        return fail(
+          409,
+          "CONFLICT",
+          "This worker has an open assignment on another line. Complete or cancel it first.",
+        );
+      }
       targetUser.line_id = lineId;
     } else {
+      const hasOpenAssignment = db.production_assignments.some(
+        (assignment) => assignment.worker_id === targetUser.id && assignment.status === "assigned",
+      );
+      if (hasOpenAssignment) {
+        return fail(
+          409,
+          "CONFLICT",
+          "This worker has an open assignment. Complete or cancel it before unassigning.",
+        );
+      }
       targetUser.line_id = null;
     }
   }
@@ -3033,6 +3097,59 @@ function handleDepartments(context: FeatureRequestContext): MockHandlerResponse 
   return ok({ items });
 }
 
+function eachDateOnly(from: string, to: string): string[] {
+  const dates: string[] = [];
+  let cursor = from;
+  while (cursor <= to && dates.length < 400) {
+    dates.push(cursor);
+    cursor = addDaysDateOnly(cursor, 1);
+  }
+  return dates;
+}
+
+function departmentDailySeries(
+  db: MockDatabase,
+  departmentId: string,
+  lineId: string | undefined,
+  dateFrom: string,
+  dateTo: string,
+): Array<{ date: string; target: number; actual: number }> {
+  const orders = db.production_orders.filter(
+    (order) =>
+      order.department_id === departmentId &&
+      order.status !== "cancelled" &&
+      (!lineId || order.line_id === lineId),
+  );
+  // Target: each active order's target_quantity is spread evenly across the
+  // window between its creation date and due date (min one day). This is the
+  // documented mock approximation of a daily plan.
+  const shares = orders.map((order) => {
+    const start = order.created_at.slice(0, 10);
+    const end = order.due_date > start ? order.due_date : start;
+    const windowDays = Math.max(
+      1,
+      Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) +
+        1,
+    );
+    return { order, start, end, share: order.target_quantity / windowDays };
+  });
+  const actualByDate = new Map<string, number>();
+  for (const log of db.work_and_output_logs) {
+    if (log.status !== "approved") continue;
+    const order = db.production_orders.find((item) => item.id === log.production_order_id);
+    if (!order || order.department_id !== departmentId) continue;
+    if (lineId && order.line_id !== lineId) continue;
+    actualByDate.set(log.work_date, (actualByDate.get(log.work_date) ?? 0) + log.units_completed);
+  }
+  return eachDateOnly(dateFrom, dateTo).map((date) => ({
+    date,
+    target: shares
+      .filter((share) => share.start <= date && date <= share.end)
+      .reduce((sum, share) => sum + share.share, 0),
+    actual: actualByDate.get(date) ?? 0,
+  }));
+}
+
 function handleDepartmentOverview(
   context: FeatureRequestContext,
   departmentId: string,
@@ -3049,43 +3166,63 @@ function handleDepartmentOverview(
     return fail(403, "FORBIDDEN", "You can only view your own department overview.");
   }
 
-  const date = queryValue(context.request, "date") ?? todayDateOnly();
-  const orders = db.production_orders.filter((order) => order.department_id === department.id);
-  const activeOrders = orders.filter((order) => order.status !== "cancelled");
+  const today = todayDateOnly();
+  const dateParam = queryValue(context.request, "date");
+  const dateFromParam = queryValue(context.request, "date_from");
+  const dateToParam = queryValue(context.request, "date_to");
+  const lineId = queryValue(context.request, "line_id");
+  const dateFrom = dateFromParam ?? (dateParam ? dateParam : addDaysDateOnly(today, -6));
+  const dateTo = dateToParam ?? dateParam ?? today;
+  if (!isValidDateOnly(dateFrom) || !isValidDateOnly(dateTo) || dateFrom > dateTo) {
+    return validationFail({
+      date_from: "Choose a valid start date on or before the end date.",
+    });
+  }
 
-  // Calculate target vs actual
-  const target = activeOrders.reduce((sum, order) => sum + order.target_quantity, 0);
-  const actual = activeOrders.reduce(
-    (sum, order) => sum + computeCompletedQuantity(db, order.id),
-    0,
-  );
+  const daily = departmentDailySeries(db, department.id, lineId, dateFrom, dateTo);
+  const target = daily.reduce((sum, point) => sum + point.target, 0);
+  const actual = daily.reduce((sum, point) => sum + point.actual, 0);
 
-  // Calculate QC pass rate
+  // QC pass rate: latest inspection per work log only, within the range.
   const inspections = getLatestInspections(db).filter((inspection) => {
+    if (inspection.inspected_at.slice(0, 10) < dateFrom) return false;
+    if (inspection.inspected_at.slice(0, 10) > dateTo) return false;
     const order = db.production_orders.find((o) => o.id === inspection.production_order_id);
-    return order?.department_id === department.id;
+    if (!order || order.department_id !== department.id) return false;
+    if (lineId && order.line_id !== lineId) return false;
+    return true;
   });
   const totalInspected = inspections.reduce((sum, i) => sum + i.submitted_units, 0);
   const totalPassed = inspections.reduce((sum, i) => sum + i.passed_units, 0);
   const qcPassRate = totalInspected > 0 ? totalPassed / totalInspected : null;
 
-  // Calculate attendance summary
-  const users = db.users.filter(
-    (u) => u.department_id === department.id && u.role !== "supervisor" && u.is_active,
+  // Attendance: active workers (role = worker) in this department only.
+  const attendanceDate = dateParam ?? today;
+  const workers = db.users.filter(
+    (u) => u.department_id === department.id && u.role === "worker" && u.is_active,
   );
-  const attendanceRecords = db.attendance_records.filter((record) =>
-    users.some((u) => u.id === record.user_id) && record.work_date === date,
-  );
-  const present = attendanceRecords.filter((record) => record.clock_out).length;
-  const total = users.length;
+  const present = workers.filter((u) =>
+    isAttendedStatus(attendanceStatusFor(db, u.id, attendanceDate)),
+  ).length;
+  const total = workers.length;
 
-  // Calculate efficiency (actual/target as percentage)
   const efficiencyPercent = target > 0 ? Math.round((actual / target) * 100) : 0;
 
-  // Calculate material usage (from issued material requests)
+  const openEscalations = db.line_issues.filter((issue) => {
+    if (issue.status !== "open" || !issue.escalated) return false;
+    const line = db.production_lines.find((item) => item.id === issue.line_id);
+    return line?.department_id === department.id;
+  }).length;
+
+  // Material usage: issued requests created within the range.
   const materialRequests = db.material_requests.filter((request) => {
     const order = db.production_orders.find((o) => o.id === request.production_order_id);
-    return order?.department_id === department.id && request.status === "issued";
+    if (!order || order.department_id !== department.id || request.status !== "issued") {
+      return false;
+    }
+    if (lineId && order.line_id !== lineId) return false;
+    const created = request.created_at.slice(0, 10);
+    return created >= dateFrom && created <= dateTo;
   });
   const materialUsageMap = new Map<string, { quantity: number; unit: string }>();
   for (const request of materialRequests) {
@@ -3104,9 +3241,11 @@ function handleDepartmentOverview(
   const response: DepartmentOverviewResponse = {
     department: toDepartmentWithRelations(db, department),
     target_vs_actual: { target, actual },
+    daily,
     qc_pass_rate: qcPassRate,
     attendance_summary: { present, total },
     efficiency_percent: efficiencyPercent,
+    open_escalations: openEscalations,
     material_usage: materialUsage,
   };
   return ok(response);
@@ -3138,20 +3277,16 @@ function handleDepartmentPeople(
 
   const items = users
     .map((u) => {
-      const line = u.line_id
-        ? db.production_lines.find((l) => l.id === u.line_id)
-        : undefined;
+      const line = u.line_id ? db.production_lines.find((l) => l.id === u.line_id) : undefined;
       const attendance = db.attendance_records.find(
         (record) => record.user_id === u.id && record.work_date === date,
       );
       return {
         user: toUserWithRelations(db, u),
         line: line ? toLineWithRelations(db, line) : null,
-        attendance_status: (attendance?.clock_out
-          ? "present"
-          : attendance?.clock_in
-            ? "clocked_in"
-            : "absent") as "present" | "clocked_in" | "absent" | "leave",
+        attendance_status: attendanceStatusFor(db, u.id, date),
+        clock_in: attendance?.clock_in ?? null,
+        clock_out: attendance?.clock_out ?? null,
       };
     })
     .sort((a, b) => a.user.full_name.localeCompare(b.user.full_name));
@@ -3161,12 +3296,17 @@ function handleDepartmentPeople(
 }
 
 function handleProductionLines(context: FeatureRequestContext): MockHandlerResponse {
-  const { request, db } = context;
+  const { request, db, user } = context;
   const departmentId = queryValue(request, "department_id");
   const includeInactive = queryValue(request, "include_inactive") === "true";
   let lines = [...db.production_lines];
   if (!includeInactive) {
     lines = lines.filter((line) => line.is_active);
+  }
+  // dept_head and supervisor only see lines in their own department; admin and
+  // plant_manager see all lines. Other roles see all lines (read-only config).
+  if (user.role === "dept_head" || user.role === "supervisor") {
+    lines = lines.filter((line) => line.department_id === user.department_id);
   }
   if (departmentId) {
     lines = lines.filter((line) => line.department_id === departmentId);
@@ -3290,6 +3430,9 @@ export function handleFeatureRequest(context: FeatureRequestContext): MockHandle
   const resolveMatch = path.match(/^\/line-issues\/([^/]+)\/resolve$/);
   if (method === "POST" && resolveMatch)
     return handleResolveLineIssue(context, decodePathSegment(resolveMatch[1]));
+  const escalateMatch = path.match(/^\/line-issues\/([^/]+)\/escalate$/);
+  if (method === "POST" && escalateMatch)
+    return handleEscalateLineIssue(context, decodePathSegment(escalateMatch[1]));
 
   const detailMatch = path.match(/^\/production-orders\/([^/]+)$/);
   if (method === "GET" && detailMatch) {

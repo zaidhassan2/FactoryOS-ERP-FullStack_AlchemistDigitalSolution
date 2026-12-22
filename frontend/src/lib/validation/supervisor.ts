@@ -57,7 +57,7 @@ export const resolveLineIssuePayloadSchema = z.object({
   resolution_note: z.string().trim().min(5, "Enter a resolution of at least 5 characters").max(500),
 });
 export const escalateLineIssuePayloadSchema = z.object({
-  note: z.string().trim().max(500).optional(),
+  note: z.string().trim().max(300).optional(),
 });
 
 export type CreateAssignmentPayload = z.infer<typeof createAssignmentPayloadSchema>;

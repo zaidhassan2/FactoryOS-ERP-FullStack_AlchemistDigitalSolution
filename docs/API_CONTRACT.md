@@ -115,7 +115,7 @@ Allowed roles: all authenticated. Query: `include_inactive` (default false). Res
 Request create: `{ "name": string, "code": string, "head_user_id"?: uuid | null }`. Patch: partial of same. Validation: name 2–80, code pattern + unique, head_user_id must reference an active user with role `dept_head`. Response: `Department`. Audit action `department.created` / `department.updated`.
 
 #### `GET /production-lines`
-Allowed roles: all authenticated. Query: `department_id?`, `include_inactive?`. Response: `{ "items": ProductionLine[] }`. Used by order form, department lines, filters, supervisor context.
+Allowed roles: all authenticated. Scope: dept_head and supervisor see only lines in their own department; admin and plant_manager see all lines. Query: `department_id?`, `include_inactive?`. Response: `{ "items": ProductionLine[] }`. Used by order form, department lines, filters, supervisor context.
 
 #### `POST /production-lines` and `PATCH /production-lines/{id}` (admin)
 Request create: `{ "department_id": uuid, "name": string, "code": string, "shift_pattern": "single"|"double"|"triple", "supervisor_id"?: uuid | null }`. Patch partial. Validation: name 2–80, code pattern unique, supervisor role `supervisor` in same department when set. Response: `ProductionLine`. Audit `line.created` / `line.updated`.
@@ -245,7 +245,7 @@ Allowed roles: supervisor (own line), dept_head (own department; `escalated=true
 Allowed roles: supervisor (own line), admin. Request: `{ "production_order_id"?: uuid | null, "issue_type": "downtime"|"material_shortage", "severity": "low"|"medium"|"high"|"critical", "title"?: string (<=120), "notes": string (5–1000) }`. Line derived from caller; admin must send `line_id` (add optional `line_id` accepted only for admin). Response `201`: `LineIssue` with `status: open`. Audit `line_issue.created`.
 
 #### `POST /line-issues/{id}/escalate`
-Allowed roles: supervisor (own line), admin. Request: `{ "note"?: string (<=500) }`. Validation: issue open, not already escalated (409). Sets `escalated: true`, `escalated_at`, `escalation_note`. Response: `LineIssue`. Audit `line_issue.escalated`.
+Allowed roles: supervisor (own line only), admin. Request: `{ "note"?: string (<=300) }`. Validation: issue must be `open` and not already escalated (409 otherwise). Sets `escalated: true`, `escalated_at` (server timestamp), `escalation_note` (optional, max 300 chars). Response: `LineIssue`. Audit `line_issue.escalated`. Used by the supervisor Requests page escalate modal; dept_head sees escalated issues via `GET /line-issues?status=open&escalated=true`.
 
 #### `POST /line-issues/{id}/resolve`
 Allowed roles: supervisor (own line), dept_head (own dept), admin. Request: `{ "resolution_note": string }` 5–500 chars. Validation: issue open (409 if already resolved), resolution_note required. Response: `LineIssue` with `status: resolved`, `resolved_by`, `resolved_at`, `resolution_note`. Audit `line_issue.resolved`.
@@ -253,13 +253,15 @@ Allowed roles: supervisor (own line), dept_head (own dept), admin. Request: `{ "
 ### Department head
 
 #### `GET /departments/{id}/overview`
-Allowed roles: dept_head (own department only; other department 403), admin. Query: `date?` (default today). Response: `{ "department": Department, "target_vs_actual": { "target": number, "actual": number }, "qc_pass_rate": number | null, "attendance_summary": { "present": number, "total": number }, "efficiency_percent": number, "material_usage": Array<{ "item_name": string, "quantity_used": number, "unit": string }> }`. Used by `/department` dashboard.
+Allowed roles: dept_head (own department only; other department 403), admin. Query: `date?`, `date_from?`, `date_to?` (`YYYY-MM-DD`; `date` is shorthand for a single-day range; default range is the last 7 days ending today), `line_id?` (restrict to one production line in the department). Response: `{ "department": Department, "target_vs_actual": { "target": number, "actual": number }, "daily": Array<{ "date": "YYYY-MM-DD", "target": number, "actual": number }>, "qc_pass_rate": number | null, "attendance_summary": { "present": number, "total": number }, "efficiency_percent": number, "open_escalations": number, "material_usage": Array<{ "item_name": string, "quantity_used": number, "unit": string }> }`. Used by `/department` dashboard.
+
+Daily `actual` is the sum of `units_completed` on approved work logs by `work_date`. Daily `target` spreads each non-cancelled order's `target_quantity` evenly across the window from its `created_at` date to its `due_date` (minimum one day) — the mock approximation of a daily plan; the backend may replace this with assignment-level `unit_target` data when available. `target_vs_actual` totals are the sums of the daily series. `qc_pass_rate` uses only the latest inspection per work log, filtered to `inspected_at` inside the range. `attendance_summary.present` counts active `worker`-role users in the department with any attendance record on the attendance date (clocked in or out); `total` counts active `worker`-role users only (department head, QC, inventory, and supervisor roles are excluded). `attendance_summary` is evaluated for `date` (default today), independent of the analytics range. `open_escalations` counts open issues with `escalated = true` on lines in this department. `material_usage` sums issued material requests created within the range.
 
 #### `GET /departments/{id}/people`
-Allowed roles: dept_head (own department only), admin. Query: `date?`, `shift?` (`morning`|`evening`|`night`). Response: `{ "items": Array<{ "user": User, "line": ProductionLine | null, "attendance_status": "present" | "clocked_in" | "absent" | "leave" }> }`. Used by `/department/lines` people tab.
+Allowed roles: dept_head (own department only), admin. Query: `date?`, `shift?` (`morning`|`evening`|`night`). Response: `{ "items": Array<{ "user": User, "line": Production Line | null, "attendance_status": "present" | "clocked_in" | "absent" | "leave", "clock_in": string | null, "clock_out": string | null }> }`. `attendance_status` is computed by the shared helper: any record with `clock_out` → `present`; open record (`clock_in`, no `clock_out`) → `clocked_in`; no record → `absent`. Used by `/department/lines` people tab.
 
 #### `PATCH /users/{id}/assignment`
-Allowed roles: dept_head (own department only), admin. Request: `{ "line_id"?: uuid | null, "shift"?: "morning"|"evening"|"night" | null }`. Validation: target user must be worker in caller's department; line must be active and belong to department; shift must be valid enum. Response: `User`. Audit `user.assignment_updated`. Used by `/department/lines` shifts tab.
+Allowed roles: dept_head (own department only), admin. Request: `{ "line_id"?: uuid | null, "shift"?: "morning"|"evening"|"night" | null }`. Validation: target user must be worker in caller's department; line must be active and belong to department; shift must be valid enum; `line_id: null` unassigns the worker but is rejected with 409 when the worker has any open (`assigned`) production assignment; assigning to a different line is rejected with 409 when the worker has an open assignment on another line. Response: `User`. Audit `user.assignment_updated`. Used by `/department/lines` reassign modal.
 
 ### Worker output logs
 
@@ -330,29 +332,13 @@ Allowed roles: inventory_manager, admin. Request: `{ "quantity_issued"?: integer
 ### Department
 
 #### `GET /departments/{id}/overview`
-Allowed roles: dept_head (own department only; others 403), admin, plant_manager (read-only). Query: `date?` / `date_from`, `date_to` (default today). Response:
-```json
-{
-  "department": Department,
-  "cards": {
-    "target": 0,
-    "actual": 0,
-    "qc_pass_rate": null,
-    "attendance_present": 0,
-    "attendance_expected": 0,
-    "efficiency_percent": null
-  },
-  "target_vs_actual": { "labels": [], "target": [], "actual": [] },
-  "material_usage": { "items": [{ "inventory_item_id": "", "item_name": "", "quantity_issued": 0, "unit": "" }] }
-}
-```
-Used by `/department`.
+Allowed roles: dept_head (own department only; others 403), admin. Query: `date?`, `date_from`, `date_to` (default last 7 days), `line_id?`. Response matches the canonical definition above: `{ "department", "target_vs_actual": { "target", "actual" }, "daily": [{ "date", "target", "actual" }], "qc_pass_rate", "attendance_summary": { "present", "total" }, "efficiency_percent", "open_escalations", "material_usage": [{ "item_name", "quantity_used", "unit" }] }`. Used by `/department`.
 
 #### `GET /departments/{id}/people`
-Allowed roles: dept_head (own department), admin. Query: `line_id?`. Response: `{ "lines": ProductionLine[], "people": Array<{ user_id, full_name, email, role, shift, line_id, line_name, supervisor_id, supervisor_name, is_active }> }`. Used by `/department/lines` for lines and people drill-down.
+Allowed roles: dept_head (own department only), admin. Query: `date?`, `shift?`. Response: `{ "items": [{ "user", "line", "attendance_status", "clock_in", "clock_out" }] }` — matches the canonical definition above. Used by `/department/lines` for the people table.
 
 #### `PATCH /users/{id}/assignment`
-Allowed roles: dept_head (own department), admin. Request: `{ "line_id": uuid | null, "shift": "morning"|"evening"|"night" | null }`. Validation: target user is a `worker` in caller's department; `line_id` must belong to the same department (can be null only if unassigned is allowed — contract: required non-null for workers); shift enum. Server logs assignment change. Response: `User` with line/shift relations. Audit `user.assignment_changed` (`{ from_line_id, to_line_id, from_shift, to_shift }`). Used by `/department/lines` Shifts tab.
+Allowed roles: dept_head (own department only), admin. Request: `{ "line_id"?: uuid | null, "shift"?: "morning"|"evening"|"night" | null }`. Validation: target user is a `worker` in caller's department; `line_id` must be an active line in the department or `null` (unassign); shift enum; 409 when the worker has an open assignment on another line (or any open assignment when unassigning). Response: `User` with relations. Audit `user.assignment_updated`. Used by `/department/lines` reassign modal.
 
 ### Analytics and reports
 

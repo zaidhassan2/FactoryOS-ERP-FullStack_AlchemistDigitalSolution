@@ -55,6 +55,14 @@ export {
   type ReceiveSupplyPayload,
 } from "@/lib/validation/inventory";
 export {
+  resolveLineIssueFormSchema,
+  updateUserAssignmentFormSchema,
+  updateUserAssignmentPayloadSchema,
+  type ResolveLineIssueFormValues,
+  type UpdateUserAssignmentFormValues,
+  type UpdateUserAssignmentPayload,
+} from "@/lib/validation/department";
+export {
   cancelOrderSchema,
   createOrderFormSchema,
   createOrderPayloadSchema,

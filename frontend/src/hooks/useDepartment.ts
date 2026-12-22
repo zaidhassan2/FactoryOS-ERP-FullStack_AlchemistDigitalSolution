@@ -13,10 +13,13 @@ export function useDepartments(includeInactive = false) {
   });
 }
 
-export function useDepartmentOverview(departmentId: string | undefined, date?: string) {
+export function useDepartmentOverview(
+  departmentId: string | undefined,
+  params: { date?: string; date_from?: string; date_to?: string; line_id?: string } = {},
+) {
   return useQuery({
-    queryKey: ["department-overview", departmentId, date],
-    queryFn: () => departmentService.getDepartmentOverview(departmentId!, date),
+    queryKey: ["department-overview", departmentId, params],
+    queryFn: () => departmentService.getDepartmentOverview(departmentId!, params),
     enabled: Boolean(departmentId),
   });
 }
@@ -63,6 +66,14 @@ export function useResolveLineIssue() {
     onError: (error) => {
       toast.error(getErrorMessage(error));
     },
+  });
+}
+
+export function useWorkerOpenAssignments(workerId: string | undefined) {
+  return useQuery({
+    queryKey: ["worker-open-assignments", workerId],
+    queryFn: () => departmentService.getWorkerOpenAssignments(workerId!),
+    enabled: Boolean(workerId),
   });
 }
 

@@ -25,6 +25,7 @@ import { Select } from "@/components/ui/Select";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Tabs } from "@/components/ui/Tabs";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { formatDateTime } from "@/lib/utils";
 import type {
@@ -267,22 +268,16 @@ export function InventoryLedgerPage() {
         description="Stock movements and dispatch log."
         actions={tab === "dispatches" ? <DispatchForm /> : undefined}
       />
-      <div className="flex gap-2" role="tablist" aria-label="Ledger types">
-        <Button
-          variant={tab === "movements" ? "primary" : "secondary"}
-          size="sm"
-          onClick={() => setTab("movements")}
-        >
-          Stock movements
-        </Button>
-        <Button
-          variant={tab === "dispatches" ? "primary" : "secondary"}
-          size="sm"
-          onClick={() => setTab("dispatches")}
-        >
-          Dispatch log
-        </Button>
-      </div>
+      <Tabs
+        tabs={[
+          { key: "movements", label: "Stock movements" },
+          { key: "dispatches", label: "Dispatch log" },
+        ]}
+        activeKey={tab}
+        onChange={(key) => setTab(key as "movements" | "dispatches")}
+        ariaLabel="Ledger types"
+        variant="pill"
+      />
       {tab === "movements" ? (
         <>
           <FilterBar

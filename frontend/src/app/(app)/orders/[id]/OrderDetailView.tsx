@@ -51,6 +51,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageSkeleton } from "@/components/ui/Skeletons";
+import { Tabs } from "@/components/ui/Tabs";
 import { ImageSlot } from "@/components/ImageSlot";
 
 const PAGE_SIZE = 10;
@@ -741,52 +742,22 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
       </div>
 
       <div className="space-y-4">
-        <div
-          role="tablist"
-          aria-label="Order related records"
-          className="glass-card inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl p-1.5"
-        >
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const selected = activeTab === tab.key;
-            const count = tabCounts[tab.key];
-            const panelId = `order-tabpanel-${tab.key}`;
-            const tabId = `order-tab-${tab.key}`;
-            return (
-              <button
-                key={tab.key}
-                id={tabId}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={panelId}
-                onClick={() => setActiveTab(tab.key)}
-                className={
-                  selected
-                    ? "focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1A1A1A] px-3 py-2 text-xs font-normal text-[#F7F4ED] sm:text-sm"
-                    : "focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-normal text-[#1A1A1A] transition-colors hover:bg-white/70 sm:text-sm"
-                }
-              >
-                <Icon className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span className="whitespace-nowrap">{tab.label}</span>
-                {count !== undefined && (
-                  <span
-                    className={
-                      selected
-                        ? "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/15 px-1.5 text-[10px] tabular-nums text-[#F7F4ED]"
-                        : "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#1A1A1A]/8 px-1.5 text-[10px] tabular-nums text-[#666157]"
-                    }
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          tabs={TABS.map((tab) => ({
+            key: tab.key,
+            label: tab.label,
+            icon: tab.icon,
+            count: tabCounts[tab.key],
+          }))}
+          activeKey={activeTab}
+          onChange={(key) => setActiveTab(key as TabKey)}
+          ariaLabel="Order related records"
+          idPrefix="order"
+          variant="pill"
+        />
 
         <div
-          id={`order-tabpanel-${activeTab}`}
+          id={`order-panel-${activeTab}`}
           role="tabpanel"
           aria-labelledby={`order-tab-${activeTab}`}
         >

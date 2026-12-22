@@ -28,6 +28,7 @@ import { Select } from "@/components/ui/Select";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Tabs } from "@/components/ui/Tabs";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { formatDateTime } from "@/lib/utils";
 import type { MaterialRequestWithRelations, MaterialRequestStatus } from "@/types/domain";
@@ -427,22 +428,16 @@ export function InventoryRequestsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Requests" description="Material requests and finished goods receiving." />
-      <div className="flex gap-2" role="tablist" aria-label="Request types">
-        <Button
-          variant={tab === "materials" ? "primary" : "secondary"}
-          size="sm"
-          onClick={() => setTab("materials")}
-        >
-          Material requests
-        </Button>
-        <Button
-          variant={tab === "receiving" ? "primary" : "secondary"}
-          size="sm"
-          onClick={() => setTab("receiving")}
-        >
-          Receive finished goods
-        </Button>
-      </div>
+      <Tabs
+        tabs={[
+          { key: "materials", label: "Material requests" },
+          { key: "receiving", label: "Receive finished goods" },
+        ]}
+        activeKey={tab}
+        onChange={(key) => setTab(key as "materials" | "receiving")}
+        ariaLabel="Request types"
+        variant="pill"
+      />
       {tab === "materials" ? (
         <>
           <FilterBar

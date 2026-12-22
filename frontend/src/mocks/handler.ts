@@ -298,7 +298,11 @@ export async function handleMockRequest(request: MockHandlerRequest): Promise<Mo
     path.startsWith("/inventory/") ||
     path === "/inventory/items" ||
     path === "/stock-movements" ||
-    path === "/dispatch-logs";
+    path === "/dispatch-logs" ||
+    path.startsWith("/analytics/") ||
+    path.startsWith("/reports/") ||
+    path.startsWith("/admin/") ||
+    path === "/audit-logs";
   if (isFeatureRoute) {
     const db = loadMockDatabase();
     const auth = await getAuthenticated(db);
