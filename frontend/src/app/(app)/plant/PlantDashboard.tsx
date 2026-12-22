@@ -333,7 +333,7 @@ export function PlantDashboard() {
                 Top defect reasons
               </p>
               <ul className="space-y-1.5">
-                {defectTrend.data!.top_defects.slice(0, 5).map((reason) => (
+                {(defectTrend.data?.top_defects ?? []).slice(0, 5).map((reason) => (
                   <li
                     key={reason.defect_reason}
                     className="flex items-center justify-between text-sm"
@@ -395,7 +395,7 @@ export function PlantDashboard() {
           emptyDescription="Overdue orders, low stock, critical issues, and rework backlog will appear here."
         >
           <ul className="space-y-2">
-            {overview.data!.alerts.map((alert) => (
+            {(overview.data?.alerts ?? []).map((alert) => (
               <li key={alert.kind}>
                 <Link
                   href={alert.link}

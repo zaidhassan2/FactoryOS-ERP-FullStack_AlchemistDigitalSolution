@@ -131,7 +131,7 @@ function departmentPerformanceForDate(
     name: department.name,
     target,
     actual,
-    efficiency_percent: target > 0 ? Math.round((actual / target) * 100) : null,
+    efficiency_percent: target > 0 ? actual / target : null,
     pass_rate: quality.pass_rate,
     open_issues: openIssues,
   };
@@ -291,7 +291,7 @@ export function handleAnalyticsFactoryOverview(
     production: {
       target,
       actual,
-      efficiency_percent: target > 0 ? Math.round((actual / target) * 100) : null,
+      efficiency_percent: target > 0 ? actual / target : null,
     },
     quality: {
       pass_rate: quality.pass_rate,
@@ -414,7 +414,7 @@ export function handleReportsFactory(context: FeatureRequestContext): MockHandle
       department_name: dept.name,
       target,
       actual,
-      efficiency_percent: target > 0 ? Math.round((actual / target) * 100) : null,
+      efficiency_percent: target > 0 ? actual / target : null,
       pass_rate: quality.pass_rate,
       inspected_units: quality.inspected_units,
       defective_units: quality.defective_units,
@@ -454,7 +454,7 @@ export function handleReportsFactory(context: FeatureRequestContext): MockHandle
         period_start: key,
         target: prod.target,
         actual: prod.actual,
-        efficiency_percent: prod.target > 0 ? Math.round((prod.actual / prod.target) * 100) : null,
+        efficiency_percent: prod.target > 0 ? prod.actual / prod.target : null,
         inspected_units: qual.inspected,
         defective_units: qual.defective,
         defect_rate: qual.inspected > 0 ? qual.defective / qual.inspected : null,
@@ -489,7 +489,7 @@ export function handleReportsFactory(context: FeatureRequestContext): MockHandle
   };
   const totalTarget = response.totals.target;
   response.totals.efficiency_percent =
-    totalTarget > 0 ? Math.round((response.totals.actual / totalTarget) * 100) : null;
+    totalTarget > 0 ? response.totals.actual / totalTarget : null;
   return ok(response);
 }
 

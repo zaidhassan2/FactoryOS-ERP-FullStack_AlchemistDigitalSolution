@@ -360,7 +360,7 @@ Allowed roles: plant_manager, admin only (403 otherwise). Query: `date?` (`YYYY-
   ]
 }
 ```
-All numbers are computed from the database: production target/actual reuse the same daily spread as `GET /departments/{id}/overview` summed across departments (department actuals reconcile to factory actual); quality uses only the latest inspection per work log on the date; workforce uses the shared attendance helper (present = record with clock_out or open clock_in). Used by `/plant`.
+All numbers are computed from the database: production target/actual reuse the same daily spread as `GET /departments/{id}/overview` summed across departments (department actuals reconcile to factory actual); quality uses only the latest inspection per work log on the date; workforce uses the shared attendance helper (present = record with clock_out or open clock_in). All `*_percent` and `*_rate` fields are fractions (0–1; `efficiency_percent` may exceed 1 when actual surpasses target) and `null` when the denominator is zero. Used by `/plant`.
 
 #### `GET /analytics/target-vs-actual`
 Allowed roles: plant_manager, admin only. Query: `date_from`, `date_to` (`YYYY-MM-DD`; default last 7 days), `department_id?`. Response: `{ "items": Array<{ "date": "YYYY-MM-DD", "target": number, "actual": number }> }` — daily series summed across departments (or the selected department). Used by `/plant`.
@@ -389,7 +389,7 @@ Allowed roles: plant_manager, admin only (403 otherwise; CSV/print export is cli
   "low_stock": [ "InventoryItemWithRelations (max 10)" ]
 }
 ```
-`daily` covers the anchor date, `weekly` the Monday–Sunday week containing it, `monthly` the calendar month. `breakdown` has one row per day/week/month bucket. Percentages are `null` when the denominator is zero (UI renders "—"). Used by `/plant/reports`.
+`daily` covers the anchor date, `weekly` the Monday–Sunday week containing it, `monthly` the calendar month. `breakdown` has one row per day/week/month bucket. All rate/percent fields are fractions (0–1; efficiency may exceed 1) and `null` when the denominator is zero (UI renders "—"). Used by `/plant/reports`.
 
 ## Mock adapter behavior (development only)
 
