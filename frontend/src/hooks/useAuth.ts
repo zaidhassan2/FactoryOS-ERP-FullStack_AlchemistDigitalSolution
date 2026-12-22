@@ -2,11 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authService } from "@/services/auth";
-import type {
-  ChangePasswordRequest,
-  LoginRequest,
-  SessionUser,
-} from "@/types/api";
+import type { ChangePasswordRequest, LoginRequest, SessionUser } from "@/types/api";
 
 export const authKeys = {
   session: ["auth", "session"] as const,
@@ -48,11 +44,10 @@ export function useLogout() {
 export function useChangePassword() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: ChangePasswordRequest) =>
-      authService.changePassword(payload),
+    mutationFn: (payload: ChangePasswordRequest) => authService.changePassword(payload),
     onSuccess: () => {
       queryClient.setQueryData<SessionUser>(authKeys.session, (previous) =>
-        previous ? { ...previous, must_change_password: false } : previous
+        previous ? { ...previous, must_change_password: false } : previous,
       );
       void queryClient.invalidateQueries({ queryKey: authKeys.session });
     },

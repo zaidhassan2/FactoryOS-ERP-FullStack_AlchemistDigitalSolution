@@ -22,7 +22,12 @@ body {
   min-height: 100vh;
   background: linear-gradient(160deg, #f1ede3 0%, #eae4d8 42%, #ded8ca 76%, #d8d2c4 100%);
   color: #1a1a1a;
-  font-family: var(--font-outfit), "Outfit", system-ui, -apple-system, sans-serif;
+  font-family:
+    var(--font-outfit),
+    "Outfit",
+    system-ui,
+    -apple-system,
+    sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;

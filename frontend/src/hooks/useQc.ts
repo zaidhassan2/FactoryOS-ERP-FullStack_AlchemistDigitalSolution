@@ -2,13 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qcService } from "@/services/qc";
-import type {
-  CreateQcInspectionRequest,
-  QcInspectionListQuery,
-} from "@/types/api";
+import type { CreateQcInspectionRequest, QcInspectionListQuery } from "@/types/api";
 import { orderKeys } from "@/hooks/useOrders";
 
-interface QueryOptions { enabled?: boolean }
+interface QueryOptions {
+  enabled?: boolean;
+}
 
 export const qcKeys = {
   all: ["qc"] as const,
@@ -28,7 +27,15 @@ export function useQcSummary(date?: string, options?: QueryOptions) {
   });
 }
 
-export function useQcQueue(params: { page?: number; page_size?: number; search?: string; sort?: string; order?: "asc" | "desc" } = {}) {
+export function useQcQueue(
+  params: {
+    page?: number;
+    page_size?: number;
+    search?: string;
+    sort?: string;
+    order?: "asc" | "desc";
+  } = {},
+) {
   return useQuery({
     queryKey: qcKeys.queue(params),
     queryFn: () => qcService.queue(params),
@@ -50,14 +57,24 @@ export function useQcHistory(params: QcInspectionListQuery = {}) {
   });
 }
 
-export function useQcDefectTrend(params: { date_from?: string; date_to?: string; department_id?: string; line_id?: string; group_by?: "day" | "week" } = {}) {
+export function useQcDefectTrend(
+  params: {
+    date_from?: string;
+    date_to?: string;
+    department_id?: string;
+    line_id?: string;
+    group_by?: "day" | "week";
+  } = {},
+) {
   return useQuery({
     queryKey: qcKeys.defectTrend(params),
     queryFn: () => qcService.defectTrend(params),
   });
 }
 
-export function useQcTopDefects(params: { date_from?: string; date_to?: string; limit?: number } = {}) {
+export function useQcTopDefects(
+  params: { date_from?: string; date_to?: string; limit?: number } = {},
+) {
   return useQuery({
     queryKey: qcKeys.topDefects(params),
     queryFn: () => qcService.topDefects(params),

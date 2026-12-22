@@ -36,12 +36,8 @@ export function ChartCard({
     <section className={cn("glass-card rounded-2xl p-5 sm:p-6", className)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-base font-normal tracking-[-0.015em] text-[#1A1A1A]">
-            {title}
-          </h2>
-          {description && (
-            <p className="mt-1 text-xs font-light text-[#666157]">{description}</p>
-          )}
+          <h2 className="text-base font-normal tracking-[-0.015em] text-[#1A1A1A]">{title}</h2>
+          {description && <p className="mt-1 text-xs font-light text-[#666157]">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -51,12 +47,7 @@ export function ChartCard({
         ) : error ? (
           <ErrorState description={getErrorMessage(error)} onRetry={onRetry} className="py-8" />
         ) : empty ? (
-          <EmptyState
-            title={emptyTitle}
-            description={emptyDescription}
-            compact
-            className="py-8"
-          />
+          <EmptyState title={emptyTitle} description={emptyDescription} compact className="py-8" />
         ) : (
           <div className="h-[260px] w-full">{children}</div>
         )}

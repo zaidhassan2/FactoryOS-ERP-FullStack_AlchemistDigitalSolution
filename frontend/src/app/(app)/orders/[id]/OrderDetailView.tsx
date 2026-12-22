@@ -23,11 +23,7 @@ import {
   useOrderWorkLogs,
   useUpdateOrderStatus,
 } from "@/hooks/useOrders";
-import {
-  getErrorMessage,
-  getFieldErrors,
-  isApiError,
-} from "@/lib/api-error";
+import { getErrorMessage, getFieldErrors, isApiError } from "@/lib/api-error";
 import {
   getAllowedOrderActions,
   MATERIAL_REQUEST_STATUS_LABELS,
@@ -50,22 +46,16 @@ import { Button, buttonStyles } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormField, Textarea, formFieldDescribedBy } from "@/components/ui/FormField";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import {
-  DataTable,
-  type DataTableColumn,
-} from "@/components/ui/DataTable";
+import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageSkeleton } from "@/components/ui/Skeletons";
+import { ImageSlot } from "@/components/ImageSlot";
 
 const PAGE_SIZE = 10;
 
-type TabKey =
-  | "work-logs"
-  | "material-requests"
-  | "qc-inspections"
-  | "stock-movements";
+type TabKey = "work-logs" | "material-requests" | "qc-inspections" | "stock-movements";
 
 interface TabDefinition {
   key: TabKey;
@@ -95,9 +85,7 @@ const WORK_LOG_COLUMNS: DataTableColumn<WorkLogWithRelations>[] = [
       <div className="min-w-0">
         <p className="font-light text-[#1A1A1A]">{row.worker_name}</p>
         {row.notes && (
-          <p className="mt-0.5 max-w-[16rem] text-xs font-light text-[#666157]">
-            {row.notes}
-          </p>
+          <p className="mt-0.5 max-w-[16rem] text-xs font-light text-[#666157]">{row.notes}</p>
         )}
       </div>
     ),
@@ -126,104 +114,79 @@ const WORK_LOG_COLUMNS: DataTableColumn<WorkLogWithRelations>[] = [
     header: "Hours",
     align: "right",
     render: (row) => (
-      <span className="tabular-nums font-light text-[#1A1A1A]">
-        {row.hours_worked}
-      </span>
+      <span className="tabular-nums font-light text-[#1A1A1A]">{row.hours_worked}</span>
     ),
   },
   {
     key: "reviewer",
     header: "Reviewer",
+    render: (row) => <span className="font-light text-[#1A1A1A]">{row.reviewer_name ?? "—"}</span>,
+  },
+  {
+    key: "status",
+    header: "Status",
+    render: (row) => <StatusBadge status={row.status} label={WORK_LOG_STATUS_LABELS[row.status]} />,
+  },
+];
+
+const MATERIAL_REQUEST_COLUMNS: DataTableColumn<MaterialRequestWithRelations>[] = [
+  {
+    key: "item",
+    header: "Item",
     render: (row) => (
-      <span className="font-light text-[#1A1A1A]">
-        {row.reviewer_name ?? "—"}
-      </span>
+      <div className="min-w-0">
+        <p className="font-light text-[#1A1A1A]">{row.item_name}</p>
+        <p className="mt-0.5 text-xs text-[#666157]">{row.item_code}</p>
+        {row.notes && (
+          <p className="mt-0.5 max-w-[16rem] text-xs font-light text-[#666157]">{row.notes}</p>
+        )}
+      </div>
+    ),
+  },
+  {
+    key: "requested",
+    header: "Requested",
+    align: "right",
+    render: (row) => (
+      <span className="tabular-nums font-light text-[#1A1A1A]">{row.quantity_requested}</span>
+    ),
+  },
+  {
+    key: "issued",
+    header: "Issued",
+    align: "right",
+    render: (row) => (
+      <span className="tabular-nums font-light text-[#1A1A1A]">{row.quantity_issued}</span>
     ),
   },
   {
     key: "status",
     header: "Status",
     render: (row) => (
-      <StatusBadge
-        status={row.status}
-        label={WORK_LOG_STATUS_LABELS[row.status]}
-      />
+      <StatusBadge status={row.status} label={MATERIAL_REQUEST_STATUS_LABELS[row.status]} />
+    ),
+  },
+  {
+    key: "requester",
+    header: "Requested by",
+    render: (row) => <span className="font-light text-[#1A1A1A]">{row.requester_name}</span>,
+  },
+  {
+    key: "created_at",
+    header: "Created",
+    render: (row) => (
+      <span className="whitespace-nowrap font-light text-[#1A1A1A]">
+        {formatDateTime(row.created_at)}
+      </span>
     ),
   },
 ];
-
-const MATERIAL_REQUEST_COLUMNS: DataTableColumn<MaterialRequestWithRelations>[] =
-  [
-    {
-      key: "item",
-      header: "Item",
-      render: (row) => (
-        <div className="min-w-0">
-          <p className="font-light text-[#1A1A1A]">{row.item_name}</p>
-          <p className="mt-0.5 text-xs text-[#666157]">{row.item_code}</p>
-          {row.notes && (
-            <p className="mt-0.5 max-w-[16rem] text-xs font-light text-[#666157]">
-              {row.notes}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "requested",
-      header: "Requested",
-      align: "right",
-      render: (row) => (
-        <span className="tabular-nums font-light text-[#1A1A1A]">
-          {row.quantity_requested}
-        </span>
-      ),
-    },
-    {
-      key: "issued",
-      header: "Issued",
-      align: "right",
-      render: (row) => (
-        <span className="tabular-nums font-light text-[#1A1A1A]">
-          {row.quantity_issued}
-        </span>
-      ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      render: (row) => (
-        <StatusBadge
-          status={row.status}
-          label={MATERIAL_REQUEST_STATUS_LABELS[row.status]}
-        />
-      ),
-    },
-    {
-      key: "requester",
-      header: "Requested by",
-      render: (row) => (
-        <span className="font-light text-[#1A1A1A]">{row.requester_name}</span>
-      ),
-    },
-    {
-      key: "created_at",
-      header: "Created",
-      render: (row) => (
-        <span className="whitespace-nowrap font-light text-[#1A1A1A]">
-          {formatDateTime(row.created_at)}
-        </span>
-      ),
-    },
-  ];
 
 const QC_INSPECTION_COLUMNS: DataTableColumn<QcInspectionWithRelations>[] = [
   {
     key: "inspector",
     header: "Inspector",
-    render: (row) => (
-      <span className="font-light text-[#1A1A1A]">{row.inspector_name}</span>
-    ),
+    render: (row) => <span className="font-light text-[#1A1A1A]">{row.inspector_name}</span>,
   },
   {
     key: "result",
@@ -231,11 +194,12 @@ const QC_INSPECTION_COLUMNS: DataTableColumn<QcInspectionWithRelations>[] = [
     render: (row) => (
       <div className="space-y-1">
         <StatusBadge status={row.result} label={QC_RESULT_LABELS[row.result]} />
+        {!row.is_latest && (
+          <p className="text-xs font-light text-[#666157]">Superseded by re-inspection</p>
+        )}
         {(row.defect_reason || row.defect_notes) && (
           <p className="max-w-[14rem] text-xs font-light text-[#666157]">
-            {[row.defect_reason?.replace(/_/g, " "), row.defect_notes]
-              .filter(Boolean)
-              .join(" · ")}
+            {[row.defect_reason?.replace(/_/g, " "), row.defect_notes].filter(Boolean).join(" · ")}
           </p>
         )}
       </div>
@@ -256,9 +220,7 @@ const QC_INSPECTION_COLUMNS: DataTableColumn<QcInspectionWithRelations>[] = [
     header: "Defective",
     align: "right",
     render: (row) => (
-      <span className="tabular-nums font-light text-[#1A1A1A]">
-        {row.defective_units}
-      </span>
+      <span className="tabular-nums font-light text-[#1A1A1A]">{row.defective_units}</span>
     ),
   },
   {
@@ -290,9 +252,7 @@ const STOCK_MOVEMENT_COLUMNS: DataTableColumn<StockMovementWithRelations>[] = [
         <p className="font-light text-[#1A1A1A]">{row.item_name}</p>
         <p className="mt-0.5 text-xs text-[#666157]">{row.item_code}</p>
         {row.notes && (
-          <p className="mt-0.5 max-w-[16rem] text-xs font-light text-[#666157]">
-            {row.notes}
-          </p>
+          <p className="mt-0.5 max-w-[16rem] text-xs font-light text-[#666157]">{row.notes}</p>
         )}
       </div>
     ),
@@ -306,32 +266,22 @@ const STOCK_MOVEMENT_COLUMNS: DataTableColumn<StockMovementWithRelations>[] = [
     key: "quantity",
     header: "Quantity",
     align: "right",
-    render: (row) => (
-      <span className="tabular-nums font-light text-[#1A1A1A]">
-        {row.quantity}
-      </span>
-    ),
+    render: (row) => <span className="tabular-nums font-light text-[#1A1A1A]">{row.quantity}</span>,
   },
   {
     key: "reference",
     header: "Reference",
     render: (row) => (
       <div className="min-w-0">
-        <p className="font-light text-[#1A1A1A]">
-          {STOCK_REFERENCE_LABELS[row.reference_type]}
-        </p>
-        {row.batch_code && (
-          <p className="mt-0.5 text-xs text-[#666157]">{row.batch_code}</p>
-        )}
+        <p className="font-light text-[#1A1A1A]">{STOCK_REFERENCE_LABELS[row.reference_type]}</p>
+        {row.batch_code && <p className="mt-0.5 text-xs text-[#666157]">{row.batch_code}</p>}
       </div>
     ),
   },
   {
     key: "recorded_by",
     header: "Recorded by",
-    render: (row) => (
-      <span className="font-light text-[#1A1A1A]">{row.recorder_name}</span>
-    ),
+    render: (row) => <span className="font-light text-[#1A1A1A]">{row.recorder_name}</span>,
   },
   {
     key: "created_at",
@@ -344,13 +294,7 @@ const STOCK_MOVEMENT_COLUMNS: DataTableColumn<StockMovementWithRelations>[] = [
   },
 ];
 
-function SummaryItem({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
+function SummaryItem({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="rounded-2xl bg-white/45 px-4 py-3">
       <dt className="text-xs text-[#666157]">{label}</dt>
@@ -365,7 +309,7 @@ function progressPercent(order: ProductionOrderWithRelations): number {
   if (order.target_quantity <= 0) return 0;
   return Math.min(
     100,
-    Math.max(0, Math.round((order.completed_quantity / order.target_quantity) * 100))
+    Math.max(0, Math.round((order.completed_quantity / order.target_quantity) * 100)),
   );
 }
 
@@ -383,22 +327,22 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   const workLogsQuery = useOrderWorkLogs(
     orderId,
     { page: workLogPage, page_size: PAGE_SIZE },
-    { enabled: orderReady }
+    { enabled: orderReady },
   );
   const materialRequestsQuery = useOrderMaterialRequests(
     orderId,
     { page: materialRequestPage, page_size: PAGE_SIZE },
-    { enabled: orderReady }
+    { enabled: orderReady },
   );
   const qcInspectionsQuery = useOrderQcInspections(
     orderId,
     { page: qcInspectionPage, page_size: PAGE_SIZE },
-    { enabled: orderReady }
+    { enabled: orderReady },
   );
   const stockMovementsQuery = useOrderStockMovements(
     orderId,
     { page: stockMovementPage, page_size: PAGE_SIZE },
-    { enabled: orderReady }
+    { enabled: orderReady },
   );
 
   const statusMutation = useUpdateOrderStatus(orderId);
@@ -408,17 +352,14 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelFieldError, setCancelFieldError] = useState<string | null>(null);
-  const [cancelServerError, setCancelServerError] = useState<string | null>(
-    null
-  );
+  const [cancelServerError, setCancelServerError] = useState<string | null>(null);
 
   if (orderQuery.isLoading) {
     return <PageSkeleton />;
   }
 
   if (orderQuery.isError || !orderQuery.data) {
-    const notFound =
-      isApiError(orderQuery.error) && orderQuery.error.status === 404;
+    const notFound = isApiError(orderQuery.error) && orderQuery.error.status === 404;
     return (
       <div className="space-y-6">
         <PageHeader
@@ -430,11 +371,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           }
           actions={
             <Link href="/orders" className={buttonStyles("secondary", "sm")}>
-              <ArrowLeft
-                className="h-3.5 w-3.5"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               Back to orders
             </Link>
           }
@@ -447,9 +384,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 ? "This production order does not exist or may have been removed."
                 : getErrorMessage(orderQuery.error)
             }
-            onRetry={
-              notFound ? undefined : () => void orderQuery.refetch()
-            }
+            onRetry={notFound ? undefined : () => void orderQuery.refetch()}
           />
         </div>
       </div>
@@ -458,9 +393,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
 
   const order = orderQuery.data;
   const role = session.data?.role;
-  const allowedActions = role
-    ? getAllowedOrderActions(role, order.status)
-    : [];
+  const allowedActions = role ? getAllowedOrderActions(role, order.status) : [];
   const canComplete = allowedActions.includes("complete");
   const canCancel = allowedActions.includes("cancel");
   const readOnlyRole = role === "plant_manager" || role === "supervisor";
@@ -501,7 +434,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           setCompleteError(message);
           toast.error(message);
         },
-      }
+      },
     );
   }
 
@@ -509,7 +442,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
     const parsed = cancelOrderSchema.safeParse({ reason: cancelReason });
     if (!parsed.success) {
       setCancelFieldError(
-        parsed.error.issues[0]?.message ?? "Enter a reason for cancelling this order"
+        parsed.error.issues[0]?.message ?? "Enter a reason for cancelling this order",
       );
       return;
     }
@@ -532,7 +465,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           }
           toast.error(message);
         },
-      }
+      },
     );
   }
 
@@ -652,30 +585,18 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         actions={
           <>
             <Link href="/orders" className={buttonStyles("secondary", "sm")}>
-              <ArrowLeft
-                className="h-3.5 w-3.5"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               Back to orders
             </Link>
             {canComplete && (
               <Button size="sm" onClick={openCompleteDialog}>
-                <CheckCircle2
-                  className="h-3.5 w-3.5"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
+                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 Complete order
               </Button>
             )}
             {canCancel && (
               <Button variant="danger" size="sm" onClick={openCancelDialog}>
-                <XCircle
-                  className="h-3.5 w-3.5"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
+                <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 Cancel order
               </Button>
             )}
@@ -689,25 +610,25 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           aria-labelledby="order-summary-heading"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#666157]">
-                Order summary
-              </p>
-              <h2
-                id="order-summary-heading"
-                className="mt-1 text-xl font-light tracking-[-0.02em] text-[#1A1A1A]"
-              >
-                {order.sku.name}
-              </h2>
-              <p className="mt-1 text-xs font-light text-[#666157]">
-                {order.sku.code} · Batch {order.batch_code}
-              </p>
+            <div className="flex min-w-0 items-start gap-4">
+              <ImageSlot id="sku-thumbnail" aspect="1/1" className="h-10 w-10 rounded-lg" />
+              <div className="min-w-0">
+                <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#666157]">
+                  Order summary
+                </p>
+                <h2
+                  id="order-summary-heading"
+                  className="mt-1 text-xl font-light tracking-[-0.02em] text-[#1A1A1A]"
+                >
+                  {order.sku.name}
+                </h2>
+                <p className="mt-1 text-xs font-light text-[#666157]">
+                  {order.sku.code} · Batch {order.batch_code}
+                </p>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge
-                status={order.status}
-                label={ORDER_STATUS_LABELS[order.status]}
-              />
+              <StatusBadge status={order.status} label={ORDER_STATUS_LABELS[order.status]} />
               {readOnlyRole && (
                 <span className="inline-flex items-center rounded-full border border-[#1A1A1A]/15 bg-white/65 px-2.5 py-1 text-[11px] font-medium leading-none text-[#666157]">
                   Read-only view
@@ -726,16 +647,10 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             <SummaryItem label="Completed output">
               {order.completed_quantity} / {order.target_quantity} {order.sku.unit}
             </SummaryItem>
-            <SummaryItem label="Due date">
-              {formatDateOnly(order.due_date)}
-            </SummaryItem>
+            <SummaryItem label="Due date">{formatDateOnly(order.due_date)}</SummaryItem>
             <SummaryItem label="Created by">{order.creator_name}</SummaryItem>
-            <SummaryItem label="Created at">
-              {formatDateTime(order.created_at)}
-            </SummaryItem>
-            <SummaryItem
-              label={order.completed_at ? "Completed at" : "Last updated"}
-            >
+            <SummaryItem label="Created at">{formatDateTime(order.created_at)}</SummaryItem>
+            <SummaryItem label={order.completed_at ? "Completed at" : "Last updated"}>
               {formatDateTime(order.completed_at ?? order.updated_at)}
             </SummaryItem>
           </dl>
@@ -753,10 +668,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               aria-valuemax={100}
               aria-valuenow={percent}
             >
-              <div
-                className="h-full rounded-full bg-[#3F7D58]"
-                style={{ width: `${percent}%` }}
-              />
+              <div className="h-full rounded-full bg-[#3F7D58]" style={{ width: `${percent}%` }} />
             </div>
           </div>
 
@@ -772,23 +684,18 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             </div>
           )}
 
-          {readOnlyRole &&
-            order.status !== "completed" &&
-            order.status !== "cancelled" && (
-              <p className="mt-5 text-xs font-light leading-relaxed text-[#666157]">
-                Read-only view: only admins and department heads can change an
-                order&apos;s status.
-              </p>
-            )}
+          {readOnlyRole && order.status !== "completed" && order.status !== "cancelled" && (
+            <p className="mt-5 text-xs font-light leading-relaxed text-[#666157]">
+              Read-only view: only admins and department heads can change an order&apos;s status.
+            </p>
+          )}
         </section>
 
         <section
           className="glass-card min-w-0 rounded-3xl p-5 sm:p-6"
           aria-labelledby="status-history-heading"
         >
-          <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#666157]">
-            Activity
-          </p>
+          <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#666157]">Activity</p>
           <h2
             id="status-history-heading"
             className="mt-1 text-lg font-normal tracking-[-0.015em] text-[#1A1A1A]"
@@ -804,10 +711,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           ) : (
             <ol className="mt-5 space-y-4">
               {order.status_history.map((entry, index) => (
-                <li
-                  key={`${entry.status}-${entry.at}-${index}`}
-                  className="relative flex gap-3"
-                >
+                <li key={`${entry.status}-${entry.at}-${index}`} className="relative flex gap-3">
                   <span
                     className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#FF4B1F]"
                     aria-hidden="true"
@@ -822,9 +726,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                         {formatDateTime(entry.at)}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs font-light text-[#666157]">
-                      By {entry.by_name}
-                    </p>
+                    <p className="mt-1 text-xs font-light text-[#666157]">By {entry.by_name}</p>
                     {entry.note && (
                       <p className="mt-1 text-xs font-light text-[#1A1A1A] [overflow-wrap:anywhere]">
                         {entry.note}
@@ -865,11 +767,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                     : "focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-normal text-[#1A1A1A] transition-colors hover:bg-white/70 sm:text-sm"
                 }
               >
-                <Icon
-                  className="h-3.5 w-3.5"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
+                <Icon className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 <span className="whitespace-nowrap">{tab.label}</span>
                 {count !== undefined && (
                   <span
@@ -909,9 +807,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
       >
         <div className="mt-3 space-y-3">
           <div className="rounded-2xl bg-white/60 px-3.5 py-3 text-xs font-light text-[#666157]">
-            Batch {order.batch_code} · {order.completed_quantity} /{" "}
-            {order.target_quantity} {order.sku.unit} recorded as completed
-            output.
+            Batch {order.batch_code} · {order.completed_quantity} / {order.target_quantity}{" "}
+            {order.sku.unit} recorded as completed output.
           </div>
           {completeError && (
             <div
@@ -960,7 +857,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               aria-describedby={formFieldDescribedBy(
                 "cancel_reason",
                 cancelFieldError ?? undefined,
-                "Required, 5–500 characters."
+                "Required, 5–500 characters.",
               )}
               disabled={statusMutation.isPending}
             />

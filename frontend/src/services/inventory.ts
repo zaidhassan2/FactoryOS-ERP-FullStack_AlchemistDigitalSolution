@@ -42,28 +42,50 @@ export const inventoryService = {
     });
   },
 
-  receivingQueue(params: { page?: number; page_size?: number; search?: string; date_from?: string; date_to?: string; sort?: string; order?: "asc" | "desc" } = {}): Promise<ReceivingQueueResponse> {
+  receivingQueue(
+    params: {
+      page?: number;
+      page_size?: number;
+      search?: string;
+      date_from?: string;
+      date_to?: string;
+      sort?: string;
+      order?: "asc" | "desc";
+    } = {},
+  ): Promise<ReceivingQueueResponse> {
     return apiRequest<ReceivingQueueResponse>("GET", ENDPOINTS.inventory.receivingQueue, {
       query: params,
     });
   },
 
-  receiveFinishedGoods(payload: ReceiveFinishedGoodsRequest): Promise<ReceiveFinishedGoodsResponse> {
+  receiveFinishedGoods(
+    payload: ReceiveFinishedGoodsRequest,
+  ): Promise<ReceiveFinishedGoodsResponse> {
     return apiRequest<ReceiveFinishedGoodsResponse>("POST", ENDPOINTS.inventory.receiveFinished, {
       body: payload,
     });
   },
 
-  stockMovements(params: StockMovementListQuery = {}): Promise<Paginated<StockMovementWithRelations>> {
-    return apiRequest<Paginated<StockMovementWithRelations>>("GET", ENDPOINTS.inventory.stockMovements, {
-      query: params,
-    });
+  stockMovements(
+    params: StockMovementListQuery = {},
+  ): Promise<Paginated<StockMovementWithRelations>> {
+    return apiRequest<Paginated<StockMovementWithRelations>>(
+      "GET",
+      ENDPOINTS.inventory.stockMovements,
+      {
+        query: params,
+      },
+    );
   },
 
   dispatchLogs(params: DispatchLogListQuery = {}): Promise<Paginated<DispatchLogWithRelations>> {
-    return apiRequest<Paginated<DispatchLogWithRelations>>("GET", ENDPOINTS.inventory.dispatchLogs, {
-      query: params,
-    });
+    return apiRequest<Paginated<DispatchLogWithRelations>>(
+      "GET",
+      ENDPOINTS.inventory.dispatchLogs,
+      {
+        query: params,
+      },
+    );
   },
 
   createDispatchLog(payload: CreateDispatchLogRequest): Promise<DispatchLogWithRelations> {
@@ -76,21 +98,42 @@ export const inventoryService = {
     return apiRequest<MaterialRequestWithRelations>("POST", ENDPOINTS.materialRequests.approve(id));
   },
 
-  rejectMaterialRequest(id: string, payload: MaterialRequestActionRequest): Promise<MaterialRequestWithRelations> {
+  rejectMaterialRequest(
+    id: string,
+    payload: MaterialRequestActionRequest,
+  ): Promise<MaterialRequestWithRelations> {
     return apiRequest<MaterialRequestWithRelations>("POST", ENDPOINTS.materialRequests.reject(id), {
       body: payload,
     });
   },
 
-  issueMaterialRequest(id: string, payload: MaterialRequestActionRequest): Promise<MaterialRequestWithRelations> {
+  issueMaterialRequest(
+    id: string,
+    payload: MaterialRequestActionRequest,
+  ): Promise<MaterialRequestWithRelations> {
     return apiRequest<MaterialRequestWithRelations>("POST", ENDPOINTS.materialRequests.issue(id), {
       body: payload,
     });
   },
 
-  materialRequests(params: { page?: number; page_size?: number; status?: string; production_order_id?: string; date_from?: string; date_to?: string; sort?: string; order?: "asc" | "desc" } = {}): Promise<Paginated<MaterialRequestWithRelations>> {
-    return apiRequest<Paginated<MaterialRequestWithRelations>>("GET", ENDPOINTS.materialRequests.list, {
-      query: params,
-    });
+  materialRequests(
+    params: {
+      page?: number;
+      page_size?: number;
+      status?: string;
+      production_order_id?: string;
+      date_from?: string;
+      date_to?: string;
+      sort?: string;
+      order?: "asc" | "desc";
+    } = {},
+  ): Promise<Paginated<MaterialRequestWithRelations>> {
+    return apiRequest<Paginated<MaterialRequestWithRelations>>(
+      "GET",
+      ENDPOINTS.materialRequests.list,
+      {
+        query: params,
+      },
+    );
   },
 };

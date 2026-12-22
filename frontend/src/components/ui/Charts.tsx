@@ -54,14 +54,26 @@ export function TargetVsActualChart({
           tick={{ fill: "#666157", fontSize: 11 }}
           axisLine={{ stroke: "#D8D2C4" }}
           tickLine={false}
-          label={{ value: xAxisLabel, position: "insideBottom", offset: -16, fill: "#666157", fontSize: 11 }}
+          label={{
+            value: xAxisLabel,
+            position: "insideBottom",
+            offset: -16,
+            fill: "#666157",
+            fontSize: 11,
+          }}
         />
         <YAxis
           allowDecimals={false}
           tick={{ fill: "#666157", fontSize: 11 }}
           axisLine={false}
           tickLine={false}
-          label={{ value: yAxisLabel, angle: -90, position: "insideLeft", fill: "#666157", fontSize: 11 }}
+          label={{
+            value: yAxisLabel,
+            angle: -90,
+            position: "insideLeft",
+            fill: "#666157",
+            fontSize: 11,
+          }}
         />
         <Tooltip
           contentStyle={TOOLTIP_STYLE}
@@ -102,19 +114,28 @@ export function DefectTrendChart({
           tick={{ fill: "#666157", fontSize: 11 }}
           axisLine={{ stroke: "#D8D2C4" }}
           tickLine={false}
-          label={{ value: xAxisLabel, position: "insideBottom", offset: -16, fill: "#666157", fontSize: 11 }}
+          label={{
+            value: xAxisLabel,
+            position: "insideBottom",
+            offset: -16,
+            fill: "#666157",
+            fontSize: 11,
+          }}
         />
         <YAxis
           allowDecimals={false}
           tick={{ fill: "#666157", fontSize: 11 }}
           axisLine={false}
           tickLine={false}
-          label={{ value: yAxisLabel, angle: -90, position: "insideLeft", fill: "#666157", fontSize: 11 }}
+          label={{
+            value: yAxisLabel,
+            angle: -90,
+            position: "insideLeft",
+            fill: "#666157",
+            fontSize: 11,
+          }}
         />
-        <Tooltip
-          contentStyle={TOOLTIP_STYLE}
-          labelStyle={{ color: "#1A1A1A", fontWeight: 500 }}
-        />
+        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "#1A1A1A", fontWeight: 500 }} />
         <Area
           type="monotone"
           dataKey="defective_units"

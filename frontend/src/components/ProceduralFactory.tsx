@@ -105,7 +105,7 @@ function EnergyConduit({
       points.map((p) => new THREE.Vector3(p[0], p[1], p[2])),
       false,
       "catmullrom",
-      0.08
+      0.08,
     );
     return new THREE.TubeGeometry(curve, 64, radius, 8, false);
   }, [points, radius]);
@@ -152,7 +152,7 @@ function EnergyConduit({
     m.uniforms.uHighlight.value = THREE.MathUtils.lerp(
       m.uniforms.uHighlight.value,
       highlighted ? 1.0 : 0.0,
-      0.1
+      0.1,
     );
   });
 
@@ -622,17 +622,20 @@ export function ProceduralFactoryGeometry() {
         {[0, 1, 2, 3, 4, 5].map((i) => {
           const angle = (i / 6) * Math.PI * 2;
           return (
-            <mesh
-              key={i}
-              position={[Math.cos(angle) * 0.57, 1.38, Math.sin(angle) * 0.57]}
-            >
+            <mesh key={i} position={[Math.cos(angle) * 0.57, 1.38, Math.sin(angle) * 0.57]}>
               <boxGeometry args={[0.034, 2.52, 0.034]} />
               <meshStandardMaterial color="#5E6B7A" metalness={0.42} roughness={0.45} />
             </mesh>
           );
         })}
         {/* Cyan tank glow lighting neighboring silo & back-lighting smoke */}
-        <pointLight position={[0.4, 2.2, 0.4]} color="#22E5E5" intensity={3.4} distance={6.5} decay={2} />
+        <pointLight
+          position={[0.4, 2.2, 0.4]}
+          color="#22E5E5"
+          intensity={3.4}
+          distance={6.5}
+          decay={2}
+        />
       </group>
 
       {/* Slim silver silo beside the cyan tank */}
@@ -738,10 +741,20 @@ export function ProceduralFactoryGeometry() {
             />
           </mesh>
         ))}
-        <pointLight position={[2.0, 0.65, 1.15]} color="#FFB347" intensity={2.4} distance={3.8} decay={2} />
+        <pointLight
+          position={[2.0, 0.65, 1.15]}
+          color="#FFB347"
+          intensity={2.4}
+          distance={3.8}
+          decay={2}
+        />
 
         {/* Rooftop equipment details */}
-        <mesh position={[1.48, deckHeight / 2 + 1.48, 0.22]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <mesh
+          position={[1.48, deckHeight / 2 + 1.48, 0.22]}
+          rotation={[Math.PI / 2, 0, 0]}
+          castShadow
+        >
           <cylinderGeometry args={[0.06, 0.06, 0.72, 12]} />
           <meshStandardMaterial color="#a4b0be" metalness={0.44} roughness={0.4} />
         </mesh>
@@ -793,7 +806,13 @@ export function ProceduralFactoryGeometry() {
             toneMapped={false}
           />
         </mesh>
-        <pointLight position={[0, 1.2, 0]} color="#38bdf8" intensity={2.2} distance={3.8} decay={2} />
+        <pointLight
+          position={[0, 1.2, 0]}
+          color="#38bdf8"
+          intensity={2.2}
+          distance={3.8}
+          decay={2}
+        />
       </group>
 
       {/* ==================== LEFT: ASSEMBLY LINE BUILDING ==================== */}
@@ -846,8 +865,20 @@ export function ProceduralFactoryGeometry() {
           </mesh>
         ))}
 
-        <pointLight position={[0, 0.55, 1.5]} color="#FFB347" intensity={2.6} distance={4.2} decay={2} />
-        <pointLight position={[-1.2, 0.55, 0]} color="#FFB347" intensity={2.0} distance={3.5} decay={2} />
+        <pointLight
+          position={[0, 0.55, 1.5]}
+          color="#FFB347"
+          intensity={2.6}
+          distance={4.2}
+          decay={2}
+        />
+        <pointLight
+          position={[-1.2, 0.55, 0]}
+          color="#FFB347"
+          intensity={2.0}
+          distance={3.5}
+          decay={2}
+        />
       </group>
 
       {/* ==================== FRONT: TANKS & TRANSFORMERS CLUSTER ==================== */}

@@ -81,7 +81,7 @@ export function SidebarNav({
   const pathname = usePathname();
   const groups = getSidebarGroups(role);
   const hrefs = Array.from(
-    new Set(groups.flatMap((group) => group.items.map((item) => item.href)))
+    new Set(groups.flatMap((group) => group.items.map((item) => item.href))),
   );
   const activeHref = findActiveHref(pathname, hrefs);
   const homeHref = getHomeRoute(role);
@@ -92,7 +92,7 @@ export function SidebarNav({
         <div
           className={cn(
             "flex h-16 shrink-0 items-center border-b border-[#1A1A1A]/8 px-4",
-            collapsed ? "justify-center" : "justify-between"
+            collapsed ? "justify-center" : "justify-between",
           )}
         >
           <BrandLogo
@@ -138,14 +138,10 @@ export function SidebarNav({
                           collapsed ? "justify-center px-2" : "px-3",
                           isActive
                             ? "bg-[#1A1A1A] font-normal text-[#F7F4ED]"
-                            : "font-light text-[#1A1A1A] hover:bg-white/70"
+                            : "font-light text-[#1A1A1A] hover:bg-white/70",
                         )}
                       >
-                        <Icon
-                          className="h-4 w-4 shrink-0"
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                        />
+                        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                         {!collapsed && <span className="truncate">{item.label}</span>}
                       </Link>
                     </li>
@@ -173,7 +169,7 @@ export function DesktopSidebar({ role, collapsed, onToggle }: DesktopSidebarProp
     <aside
       className={cn(
         "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-white/60 bg-white/35 backdrop-blur-md transition-[width] duration-200 lg:flex",
-        collapsed ? "w-[76px]" : "w-[264px]"
+        collapsed ? "w-[76px]" : "w-[264px]",
       )}
     >
       <SidebarNav role={role} collapsed={collapsed} />

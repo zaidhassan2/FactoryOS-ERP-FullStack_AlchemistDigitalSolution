@@ -12,16 +12,21 @@ import type {
 } from "@/types/api";
 import { orderKeys } from "@/hooks/useOrders";
 
-interface QueryOptions { enabled?: boolean }
+interface QueryOptions {
+  enabled?: boolean;
+}
 
 export const inventoryKeys = {
   all: ["inventory"] as const,
   summary: (date?: string) => ["inventory", "summary", date] as const,
   items: (params: InventoryItemListQuery) => ["inventory", "items", params] as const,
-  receivingQueue: (params: Record<string, unknown>) => ["inventory", "receiving-queue", params] as const,
-  stockMovements: (params: StockMovementListQuery) => ["inventory", "stock-movements", params] as const,
+  receivingQueue: (params: Record<string, unknown>) =>
+    ["inventory", "receiving-queue", params] as const,
+  stockMovements: (params: StockMovementListQuery) =>
+    ["inventory", "stock-movements", params] as const,
   dispatchLogs: (params: DispatchLogListQuery) => ["inventory", "dispatch-logs", params] as const,
-  materialRequests: (params: Record<string, unknown>) => ["inventory", "material-requests", params] as const,
+  materialRequests: (params: Record<string, unknown>) =>
+    ["inventory", "material-requests", params] as const,
 };
 
 export function useInventorySummary(date?: string, options?: QueryOptions) {
@@ -39,7 +44,17 @@ export function useInventoryItems(params: InventoryItemListQuery = {}) {
   });
 }
 
-export function useReceivingQueue(params: { page?: number; page_size?: number; search?: string; date_from?: string; date_to?: string; sort?: string; order?: "asc" | "desc" } = {}) {
+export function useReceivingQueue(
+  params: {
+    page?: number;
+    page_size?: number;
+    search?: string;
+    date_from?: string;
+    date_to?: string;
+    sort?: string;
+    order?: "asc" | "desc";
+  } = {},
+) {
   return useQuery({
     queryKey: inventoryKeys.receivingQueue(params),
     queryFn: () => inventoryService.receivingQueue(params),
@@ -60,7 +75,18 @@ export function useDispatchLogs(params: DispatchLogListQuery = {}) {
   });
 }
 
-export function useInventoryMaterialRequests(params: { page?: number; page_size?: number; status?: string; production_order_id?: string; date_from?: string; date_to?: string; sort?: string; order?: "asc" | "desc" } = {}) {
+export function useInventoryMaterialRequests(
+  params: {
+    page?: number;
+    page_size?: number;
+    status?: string;
+    production_order_id?: string;
+    date_from?: string;
+    date_to?: string;
+    sort?: string;
+    order?: "asc" | "desc";
+  } = {},
+) {
   return useQuery({
     queryKey: inventoryKeys.materialRequests(params),
     queryFn: () => inventoryService.materialRequests(params),
@@ -69,7 +95,7 @@ export function useInventoryMaterialRequests(params: { page?: number; page_size?
 
 function useInventoryMutation<TData, TVariables>(
   mutationFn: (variables: TVariables) => Promise<TData>,
-  invalidate: () => readonly (readonly unknown[])[]
+  invalidate: () => readonly (readonly unknown[])[],
 ) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -84,42 +110,45 @@ function useInventoryMutation<TData, TVariables>(
 
 export function useReceiveSupply() {
   return useInventoryMutation(
-    ({ id, payload }: { id: string; payload: ReceiveSupplyRequest }) => inventoryService.receiveSupply(id, payload),
-    () => [inventoryKeys.all, orderKeys.all]
+    ({ id, payload }: { id: string; payload: ReceiveSupplyRequest }) =>
+      inventoryService.receiveSupply(id, payload),
+    () => [inventoryKeys.all, orderKeys.all],
   );
 }
 
 export function useReceiveFinishedGoods() {
   return useInventoryMutation(
     (payload: ReceiveFinishedGoodsRequest) => inventoryService.receiveFinishedGoods(payload),
-    () => [inventoryKeys.all, orderKeys.all]
+    () => [inventoryKeys.all, orderKeys.all],
   );
 }
 
 export function useCreateDispatchLog() {
   return useInventoryMutation(
     (payload: CreateDispatchLogRequest) => inventoryService.createDispatchLog(payload),
-    () => [inventoryKeys.all]
+    () => [inventoryKeys.all],
   );
 }
 
 export function useApproveMaterialRequest() {
   return useInventoryMutation(
     (id: string) => inventoryService.approveMaterialRequest(id),
-    () => [inventoryKeys.all, orderKeys.all]
+    () => [inventoryKeys.all, orderKeys.all],
   );
 }
 
 export function useRejectMaterialRequest() {
   return useInventoryMutation(
-    ({ id, payload }: { id: string; payload: { reason: string } }) => inventoryService.rejectMaterialRequest(id, payload),
-    () => [inventoryKeys.all, orderKeys.all]
+    ({ id, payload }: { id: string; payload: { reason: string } }) =>
+      inventoryService.rejectMaterialRequest(id, payload),
+    () => [inventoryKeys.all, orderKeys.all],
   );
 }
 
 export function useIssueMaterialRequest() {
   return useInventoryMutation(
-    ({ id, payload }: { id: string; payload: { quantity_issued?: number } }) => inventoryService.issueMaterialRequest(id, payload),
-    () => [inventoryKeys.all, orderKeys.all]
+    ({ id, payload }: { id: string; payload: { quantity_issued?: number } }) =>
+      inventoryService.issueMaterialRequest(id, payload),
+    () => [inventoryKeys.all, orderKeys.all],
   );
 }

@@ -7,7 +7,12 @@ const notes = z.string().trim().max(1000).optional();
 export const createAssignmentFormSchema = z.object({
   production_order_id: z.string().trim().min(1, "Choose a production order"),
   worker_id: z.string().trim().min(1, "Choose a worker"),
-  unit_target: z.string().trim().regex(/^\d+$/, "Enter a whole number").refine((value) => Number(value) >= 1, "Unit target must be at least 1").refine((value) => Number(value) <= 1_000_000, "Unit target must be at most 1,000,000"),
+  unit_target: z
+    .string()
+    .trim()
+    .regex(/^\d+$/, "Enter a whole number")
+    .refine((value) => Number(value) >= 1, "Unit target must be at least 1")
+    .refine((value) => Number(value) <= 1_000_000, "Unit target must be at most 1,000,000"),
   notes: z.string().trim().max(1000).optional(),
 });
 export type CreateAssignmentFormValues = z.infer<typeof createAssignmentFormSchema>;
@@ -18,11 +23,18 @@ export const createAssignmentPayloadSchema = z.object({
   unit_target: quantity,
   notes,
 });
-export const reviewWorkLogRejectSchema = z.object({ reason: z.string().trim().min(5, "Enter a reason of at least 5 characters").max(500) });
+export const reviewWorkLogRejectSchema = z.object({
+  reason: z.string().trim().min(5, "Enter a reason of at least 5 characters").max(500),
+});
 export const createMaterialRequestFormSchema = z.object({
   production_order_id: z.string().trim().min(1, "Choose a production order"),
   inventory_item_id: z.string().trim().min(1, "Choose an inventory item"),
-  quantity_requested: z.string().trim().regex(/^\d+$/, "Enter a whole number").refine((value) => Number(value) >= 1, "Quantity must be at least 1").refine((value) => Number(value) <= 1_000_000, "Quantity must be at most 1,000,000"),
+  quantity_requested: z
+    .string()
+    .trim()
+    .regex(/^\d+$/, "Enter a whole number")
+    .refine((value) => Number(value) >= 1, "Quantity must be at least 1")
+    .refine((value) => Number(value) <= 1_000_000, "Quantity must be at most 1,000,000"),
   notes: z.string().trim().max(1000).optional(),
 });
 export type CreateMaterialRequestFormValues = z.infer<typeof createMaterialRequestFormSchema>;
@@ -44,7 +56,9 @@ export const createLineIssuePayloadSchema = z.object({
 export const resolveLineIssuePayloadSchema = z.object({
   resolution_note: z.string().trim().min(5, "Enter a resolution of at least 5 characters").max(500),
 });
-export const escalateLineIssuePayloadSchema = z.object({ note: z.string().trim().max(500).optional() });
+export const escalateLineIssuePayloadSchema = z.object({
+  note: z.string().trim().max(500).optional(),
+});
 
 export type CreateAssignmentPayload = z.infer<typeof createAssignmentPayloadSchema>;
 export type CreateMaterialRequestPayload = z.infer<typeof createMaterialRequestPayloadSchema>;

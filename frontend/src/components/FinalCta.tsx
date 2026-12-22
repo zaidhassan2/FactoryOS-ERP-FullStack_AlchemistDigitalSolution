@@ -3,10 +3,7 @@ import { Reveal } from "./Reveal";
 
 export function FinalCta() {
   return (
-    <section
-      aria-labelledby="final-cta-heading"
-      className="px-4 py-24 sm:px-6 lg:px-8 lg:py-32"
-    >
+    <section aria-labelledby="final-cta-heading" className="px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
       <div className="mx-auto max-w-[1200px]">
         <Reveal>
           <div className="glass-card mx-auto max-w-2xl rounded-3xl px-7 py-14 text-center sm:px-14 sm:py-16">

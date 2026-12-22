@@ -1,27 +1,12 @@
 import type { RoleKey, User } from "@/types/domain";
 import type { SessionUser } from "@/types/api";
-import type {
-  MockDatabase,
-  MockHandlerRequest,
-  MockHandlerResponse,
-} from "@/mocks/types";
+import type { MockDatabase, MockHandlerRequest, MockHandlerResponse } from "@/mocks/types";
 import { loadMockDatabase, resetMockDatabase, saveMockDatabase } from "@/mocks/store";
 import { handleFeatureRequest } from "@/mocks/features";
 import { MOCK_PASSWORD } from "@/mocks/seed";
-import {
-  loginSchema,
-  passwordChangePayloadSchema,
-} from "@/lib/validation/auth";
-import {
-  getHomeRoute,
-  ROLE_KEYS,
-  ROLE_LABELS,
-} from "@/lib/rbac";
-import {
-  MOCK_SESSION_COOKIE,
-  readCookie,
-  SESSION_MAX_AGE_SECONDS,
-} from "@/lib/session";
+import { loginSchema, passwordChangePayloadSchema } from "@/lib/validation/auth";
+import { getHomeRoute, ROLE_KEYS, ROLE_LABELS } from "@/lib/rbac";
+import { MOCK_SESSION_COOKIE, readCookie, SESSION_MAX_AGE_SECONDS } from "@/lib/session";
 import { signMockSession, verifyMockSession } from "@/lib/sessionToken";
 import type { MockSessionPayload } from "@/lib/sessionToken";
 
@@ -54,7 +39,7 @@ function fail(
   status: number,
   code: string,
   message: string,
-  fieldErrors?: Record<string, string>
+  fieldErrors?: Record<string, string>,
 ): MockHandlerResponse {
   return {
     status,
@@ -69,7 +54,7 @@ function fail(
 }
 
 function zonedFieldErrors(
-  issues: Array<{ path: PropertyKey[]; message: string }>
+  issues: Array<{ path: PropertyKey[]; message: string }>,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const issue of issues) {
@@ -83,7 +68,7 @@ function setCookie(name: string, value: string, maxAgeSeconds: number): void {
   if (typeof document === "undefined") return;
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${name}=${encodeURIComponent(
-    value
+    value,
   )}; Path=/; Max-Age=${maxAgeSeconds}; SameSite=Lax${secure}`;
 }
 
@@ -130,7 +115,7 @@ async function getPayload(): Promise<MockSessionPayload | null> {
 }
 
 async function getAuthenticated(
-  db: MockDatabase
+  db: MockDatabase,
 ): Promise<{ user: User; payload: MockSessionPayload } | null> {
   const payload = await getPayload();
   if (!payload) return null;
@@ -153,20 +138,15 @@ function bodyRecord(body: unknown): Record<string, unknown> {
   return {};
 }
 
-export async function handleMockRequest(
-  request: MockHandlerRequest
-): Promise<MockHandlerResponse> {
+export async function handleMockRequest(request: MockHandlerRequest): Promise<MockHandlerResponse> {
   const method = request.method.toUpperCase();
   const path = request.path;
 
-  if (
-    method !== "GET" &&
-    request.csrfHeader !== csrfToken
-  ) {
+  if (method !== "GET" && request.csrfHeader !== csrfToken) {
     return fail(
       403,
       "CSRF_INVALID",
-      "Your security token is missing or invalid. Refresh and try again."
+      "Your security token is missing or invalid. Refresh and try again.",
     );
   }
 
@@ -177,9 +157,7 @@ export async function handleMockRequest(
   if (method === "GET" && path === "/dev/mock/accounts") {
     const db = loadMockDatabase();
     const accounts = DEMO_ROLES.flatMap((role) => {
-      const user = db.users.find(
-        (item) => item.is_active && item.role === role
-      );
+      const user = db.users.find((item) => item.is_active && item.role === role);
       if (!user) return [];
       return [
         {
@@ -201,17 +179,13 @@ export async function handleMockRequest(
         422,
         "VALIDATION_ERROR",
         "Enter a valid email and password.",
-        zonedFieldErrors(parsed.error.issues)
+        zonedFieldErrors(parsed.error.issues),
       );
     }
     const db = loadMockDatabase();
     const user = findUserByEmail(db, parsed.data.email);
     const storedPassword = user ? db.passwords[user.id] : undefined;
-    if (
-      !user ||
-      !user.is_active ||
-      storedPassword !== parsed.data.password
-    ) {
+    if (!user || !user.is_active || storedPassword !== parsed.data.password) {
       return fail(401, "INVALID_CREDENTIALS", "Invalid email or password");
     }
     user.last_login_at = new Date().toISOString();
@@ -249,16 +223,13 @@ export async function handleMockRequest(
         422,
         "VALIDATION_ERROR",
         "Check the highlighted fields.",
-        zonedFieldErrors(parsed.error.issues)
+        zonedFieldErrors(parsed.error.issues),
       );
     }
     if (db.passwords[auth.user.id] !== parsed.data.current_password) {
-      return fail(
-        422,
-        "INVALID_CURRENT_PASSWORD",
-        "Current password is incorrect.",
-        { current_password: "Current password is incorrect" }
-      );
+      return fail(422, "INVALID_CURRENT_PASSWORD", "Current password is incorrect.", {
+        current_password: "Current password is incorrect",
+      });
     }
     db.passwords[auth.user.id] = parsed.data.new_password;
     auth.user.must_change_password = false;
@@ -278,9 +249,7 @@ export async function handleMockRequest(
     if (typeof role !== "string" || !(ROLE_KEYS as readonly string[]).includes(role)) {
       return fail(422, "VALIDATION_ERROR", "Choose a valid role.");
     }
-    const target = db.users.find(
-      (item) => item.is_active && item.role === (role as RoleKey)
-    );
+    const target = db.users.find((item) => item.is_active && item.role === (role as RoleKey));
     if (!target) {
       return fail(404, "NOT_FOUND", "No active user exists for that role.");
     }

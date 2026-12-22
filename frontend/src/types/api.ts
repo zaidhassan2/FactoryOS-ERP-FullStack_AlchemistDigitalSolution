@@ -1,4 +1,18 @@
-import type { RoleKey, Shift, LineIssueType, IssueSeverity, WorkLogWithRelations, UserWithRelations, AssignmentStatus, WorkLogStatus, QcResult, DefectReason, QcInspectionWithRelations, InventoryItemWithRelations, StockMovementWithRelations } from "@/types/domain";
+import type {
+  RoleKey,
+  Shift,
+  LineIssueType,
+  IssueSeverity,
+  WorkLogWithRelations,
+  UserWithRelations,
+  AssignmentStatus,
+  WorkLogStatus,
+  QcResult,
+  DefectReason,
+  QcInspectionWithRelations,
+  InventoryItemWithRelations,
+  StockMovementWithRelations,
+} from "@/types/domain";
 
 export interface SessionUser extends UserWithRelations {
   home_route: string;
@@ -147,7 +161,10 @@ export interface WorkerTaskQuery extends Record<string, string | number | boolea
   status?: AssignmentStatus;
 }
 
-export interface WorkerSubmissionQuery extends Record<string, string | number | boolean | undefined> {
+export interface WorkerSubmissionQuery extends Record<
+  string,
+  string | number | boolean | undefined
+> {
   page?: number;
   page_size?: number;
   status?: WorkLogStatus;
@@ -161,9 +178,8 @@ export interface CreateWorkLogRequest {
   production_order_id: string;
   sku_id: string;
   batch_code: string;
-  target_quantity: number;
   units_completed: number;
-  hours_worked?: number;
+  hours_worked: number;
   work_date?: string;
   notes?: string;
 }
@@ -190,7 +206,9 @@ export interface AttendanceListQuery extends Record<string, string | number | bo
   include_summary?: boolean;
 }
 
-export interface AttendanceListResponse extends Paginated<import("@/types/domain").AttendanceRecord> {
+export interface AttendanceListResponse extends Paginated<
+  import("@/types/domain").AttendanceRecord
+> {
   summary?: { total_hours: number; total_break_minutes: number };
 }
 
@@ -212,6 +230,7 @@ export interface QcQueueItem {
   approved_units: number;
   approved_at: string;
   target_quantity: number;
+  is_reinspection: boolean;
 }
 
 export type QcQueueResponse = Paginated<QcQueueItem>;
@@ -222,6 +241,7 @@ export interface QcQueueDetailResponse {
   sku: import("@/types/domain").ProductSkuWithRelations;
   already_inspected: boolean;
   inspection?: QcInspectionWithRelations;
+  is_reinspection: boolean;
 }
 
 export interface CreateQcInspectionRequest {
@@ -234,7 +254,10 @@ export interface CreateQcInspectionRequest {
   confirm?: boolean;
 }
 
-export interface QcInspectionListQuery extends Record<string, string | number | boolean | undefined> {
+export interface QcInspectionListQuery extends Record<
+  string,
+  string | number | boolean | undefined
+> {
   page?: number;
   page_size?: number;
   date_from?: string;
@@ -270,7 +293,10 @@ export interface InventorySummaryResponse {
   dispatches_today: number;
 }
 
-export interface InventoryItemListQuery extends Record<string, string | number | boolean | undefined> {
+export interface InventoryItemListQuery extends Record<
+  string,
+  string | number | boolean | undefined
+> {
   page?: number;
   page_size?: number;
   item_type?: "raw_material" | "finished_good";
@@ -318,7 +344,10 @@ export interface ReceiveFinishedGoodsResponse {
   movement: StockMovementWithRelations;
 }
 
-export interface StockMovementListQuery extends Record<string, string | number | boolean | undefined> {
+export interface StockMovementListQuery extends Record<
+  string,
+  string | number | boolean | undefined
+> {
   page?: number;
   page_size?: number;
   movement_type?: "in" | "out";
@@ -330,7 +359,10 @@ export interface StockMovementListQuery extends Record<string, string | number |
   order?: "asc" | "desc";
 }
 
-export interface DispatchLogListQuery extends Record<string, string | number | boolean | undefined> {
+export interface DispatchLogListQuery extends Record<
+  string,
+  string | number | boolean | undefined
+> {
   page?: number;
   page_size?: number;
   date_from?: string;
@@ -353,4 +385,3 @@ export interface MaterialRequestActionRequest {
   reason?: string;
   quantity_issued?: number;
 }
-

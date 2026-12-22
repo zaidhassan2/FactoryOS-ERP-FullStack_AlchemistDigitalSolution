@@ -15,11 +15,41 @@ import { getErrorMessage } from "@/lib/api-error";
 import type { ProductionAssignmentWithRelations, AssignmentStatus } from "@/types/domain";
 
 const columns: DataTableColumn<ProductionAssignmentWithRelations>[] = [
-  { key: "order", header: "Order", render: (row) => <div><p className="font-normal">{row.order_number}</p><p className="text-xs text-[#666157]">{row.batch_code}</p></div> },
-  { key: "sku", header: "SKU", render: (row) => <div><p>{row.sku_name}</p><p className="text-xs text-[#666157]">{row.sku_unit}</p></div> },
-  { key: "target", header: "Unit target", render: (row) => <span className="tabular-nums">{row.unit_target}</span> },
-  { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
-  { key: "assigned", header: "Assigned", render: (row) => <span className="text-xs">{formatDateTime(row.assigned_at)}</span> },
+  {
+    key: "order",
+    header: "Order",
+    render: (row) => (
+      <div>
+        <p className="font-normal">{row.order_number}</p>
+        <p className="text-xs text-[#666157]">{row.batch_code}</p>
+      </div>
+    ),
+  },
+  {
+    key: "sku",
+    header: "SKU",
+    render: (row) => (
+      <div>
+        <p>{row.sku_name}</p>
+        <p className="text-xs text-[#666157]">{row.sku_unit}</p>
+      </div>
+    ),
+  },
+  {
+    key: "target",
+    header: "Unit target",
+    render: (row) => <span className="tabular-nums">{row.unit_target}</span>,
+  },
+  {
+    key: "status",
+    header: "Status",
+    render: (row) => <StatusBadge status={row.status} />,
+  },
+  {
+    key: "assigned",
+    header: "Assigned",
+    render: (row) => <span className="text-xs">{formatDateTime(row.assigned_at)}</span>,
+  },
 ];
 
 function TaskActions({ row }: { row: ProductionAssignmentWithRelations }) {
@@ -52,7 +82,11 @@ const actionColumn: DataTableColumn<ProductionAssignmentWithRelations> = {
 export function WorkerTasksPage() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<AssignmentStatus | "">("assigned");
-  const query = useWorkerTasks({ page, page_size: 20, status: status || undefined });
+  const query = useWorkerTasks({
+    page,
+    page_size: 20,
+    status: status || undefined,
+  });
   const columnsWithActions = [...columns, actionColumn];
 
   return (
@@ -60,14 +94,20 @@ export function WorkerTasksPage() {
       <PageHeader title="My tasks" description="Production assignments on your line." />
       <FilterBar
         activeFilterCount={status ? 1 : 0}
-        onReset={() => { setStatus(""); setPage(1); }}
+        onReset={() => {
+          setStatus("");
+          setPage(1);
+        }}
       >
         <Select
           hideLabel
           label="Filter by status"
           id="task-status"
           value={status}
-          onChange={(event) => { setStatus(event.target.value as AssignmentStatus | ""); setPage(1); }}
+          onChange={(event) => {
+            setStatus(event.target.value as AssignmentStatus | "");
+            setPage(1);
+          }}
           options={[
             { value: "", label: "All statuses" },
             { value: "assigned", label: "Assigned" },

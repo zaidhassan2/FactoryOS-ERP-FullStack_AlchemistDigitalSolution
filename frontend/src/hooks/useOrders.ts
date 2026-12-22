@@ -9,11 +9,7 @@ import type {
   QcInspectionListQuery,
   WorkLogListQuery,
 } from "@/services/orders";
-import type {
-  CreateOrderRequest,
-  Paginated,
-  UpdateOrderStatusRequest,
-} from "@/types/api";
+import type { CreateOrderRequest, Paginated, UpdateOrderStatusRequest } from "@/types/api";
 import type {
   MaterialRequestWithRelations,
   ProductionOrderDetail,
@@ -39,8 +35,7 @@ export const orderKeys = {
     ["orders", "detail", id, "qc-inspections", params] as const,
   stockMovements: (id: string, params: NestedListQuery) =>
     ["orders", "detail", id, "stock-movements", params] as const,
-  batchPreview: (departmentId: string) =>
-    ["orders", "batch-preview", departmentId] as const,
+  batchPreview: (departmentId: string) => ["orders", "batch-preview", departmentId] as const,
 };
 
 export function useOrders(params: OrderListQuery = {}) {
@@ -61,7 +56,7 @@ export function useOrder(id: string, options?: QueryOptions) {
 export function useOrderWorkLogs(
   id: string,
   params: WorkLogListQuery = {},
-  options?: QueryOptions
+  options?: QueryOptions,
 ) {
   return useQuery<Paginated<WorkLogWithRelations>>({
     queryKey: orderKeys.workLogs(id, params),
@@ -73,7 +68,7 @@ export function useOrderWorkLogs(
 export function useOrderMaterialRequests(
   id: string,
   params: MaterialRequestListQuery = {},
-  options?: QueryOptions
+  options?: QueryOptions,
 ) {
   return useQuery<Paginated<MaterialRequestWithRelations>>({
     queryKey: orderKeys.materialRequests(id, params),
@@ -85,7 +80,7 @@ export function useOrderMaterialRequests(
 export function useOrderQcInspections(
   id: string,
   params: QcInspectionListQuery = {},
-  options?: QueryOptions
+  options?: QueryOptions,
 ) {
   return useQuery<Paginated<QcInspectionWithRelations>>({
     queryKey: orderKeys.qcInspections(id, params),
@@ -97,7 +92,7 @@ export function useOrderQcInspections(
 export function useOrderStockMovements(
   id: string,
   params: NestedListQuery = {},
-  options?: QueryOptions
+  options?: QueryOptions,
 ) {
   return useQuery<Paginated<StockMovementWithRelations>>({
     queryKey: orderKeys.stockMovements(id, params),
@@ -116,11 +111,7 @@ export function useBatchPreview(departmentId: string, options?: QueryOptions) {
 
 export function useCreateOrder() {
   const queryClient = useQueryClient();
-  return useMutation<
-    ProductionOrderWithRelations,
-    Error,
-    CreateOrderRequest
-  >({
+  return useMutation<ProductionOrderWithRelations, Error, CreateOrderRequest>({
     mutationFn: (payload) => ordersService.create(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderKeys.all });
@@ -130,11 +121,7 @@ export function useCreateOrder() {
 
 export function useUpdateOrderStatus(orderId: string) {
   const queryClient = useQueryClient();
-  return useMutation<
-    ProductionOrderWithRelations,
-    Error,
-    UpdateOrderStatusRequest
-  >({
+  return useMutation<ProductionOrderWithRelations, Error, UpdateOrderStatusRequest>({
     mutationFn: (payload) => ordersService.updateStatus(orderId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderKeys.all });

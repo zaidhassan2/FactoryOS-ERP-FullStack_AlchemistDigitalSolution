@@ -12,11 +12,44 @@ import { formatDateTime } from "@/lib/utils";
 import type { ReceivingQueueItem } from "@/types/api";
 
 const queueColumns: DataTableColumn<ReceivingQueueItem>[] = [
-  { key: "batch", header: "Batch", render: (row) => <div><p className="font-normal">{row.batch_code}</p><p className="text-xs text-[#666157]">{row.sku_name}</p></div> },
-  { key: "units", header: "Passed units", render: (row) => <span className="tabular-nums">{row.passed_units}</span> },
-  { key: "inspector", header: "Inspector", render: (row) => <span className="font-normal">{row.inspector_name}</span> },
-  { key: "inspected", header: "Inspected", render: (row) => <span className="text-xs">{formatDateTime(row.inspected_at)}</span> },
-  { key: "action", header: "", align: "right", render: (row) => <Link href={`/inventory/requests?receive=${row.qc_inspection_id}`} className="focus-ring rounded-full text-sm text-[#1A1A1A] underline underline-offset-4">Receive</Link> },
+  {
+    key: "batch",
+    header: "Batch",
+    render: (row) => (
+      <div>
+        <p className="font-normal">{row.batch_code}</p>
+        <p className="text-xs text-[#666157]">{row.sku_name}</p>
+      </div>
+    ),
+  },
+  {
+    key: "units",
+    header: "Passed units",
+    render: (row) => <span className="tabular-nums">{row.passed_units}</span>,
+  },
+  {
+    key: "inspector",
+    header: "Inspector",
+    render: (row) => <span className="font-normal">{row.inspector_name}</span>,
+  },
+  {
+    key: "inspected",
+    header: "Inspected",
+    render: (row) => <span className="text-xs">{formatDateTime(row.inspected_at)}</span>,
+  },
+  {
+    key: "action",
+    header: "",
+    align: "right",
+    render: (row) => (
+      <Link
+        href={`/inventory/requests?receive=${row.qc_inspection_id}`}
+        className="focus-ring rounded-full text-sm text-[#1A1A1A] underline underline-offset-4"
+      >
+        Receive
+      </Link>
+    ),
+  },
 ];
 
 export function InventoryDashboard() {
@@ -27,7 +60,10 @@ export function InventoryDashboard() {
   if (summaryQuery.isLoading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Inventory dashboard" description="Stock health, requests, receiving, and ledger activity." />
+        <PageHeader
+          title="Inventory dashboard"
+          description="Stock health, requests, receiving, and ledger activity."
+        />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Low stock items" value="—" loading />
           <StatCard label="Pending requests" value="—" loading />
@@ -41,7 +77,10 @@ export function InventoryDashboard() {
   if (summaryQuery.error) {
     return (
       <div className="glass-card rounded-3xl p-8">
-        <ErrorState description="Unable to load inventory summary." onRetry={() => void summaryQuery.refetch()} />
+        <ErrorState
+          description="Unable to load inventory summary."
+          onRetry={() => void summaryQuery.refetch()}
+        />
       </div>
     );
   }
@@ -50,7 +89,10 @@ export function InventoryDashboard() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Inventory dashboard" description="Stock health, requests, receiving, and ledger activity." />
+      <PageHeader
+        title="Inventory dashboard"
+        description="Stock health, requests, receiving, and ledger activity."
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
@@ -85,7 +127,10 @@ export function InventoryDashboard() {
             <h2 className="text-lg font-light text-[#1A1A1A]">Receiving queue</h2>
             <p className="text-sm text-[#666157]">QC-passed batches awaiting stock receipt</p>
           </div>
-          <Link href="/inventory/requests" className="text-sm text-[#1A1A1A] underline underline-offset-4">
+          <Link
+            href="/inventory/requests"
+            className="text-sm text-[#1A1A1A] underline underline-offset-4"
+          >
             View all
           </Link>
         </div>

@@ -45,7 +45,10 @@ export const supervisorService = {
       query: { date },
     });
   },
-  lineTeam(lineId: string, params: { date?: string; shift?: string } = {}): Promise<LineTeamResponse> {
+  lineTeam(
+    lineId: string,
+    params: { date?: string; shift?: string } = {},
+  ): Promise<LineTeamResponse> {
     return apiRequest<LineTeamResponse>("GET", ENDPOINTS.lines.team(lineId), {
       query: params,
     });
@@ -53,13 +56,17 @@ export const supervisorService = {
   lines(): Promise<{ items: ProductionLineWithRelations[] }> {
     return apiRequest<{ items: ProductionLineWithRelations[] }>("GET", ENDPOINTS.lines.list);
   },
-  assignments(params: SupervisorListQuery = {}): Promise<Paginated<ProductionAssignmentWithRelations>> {
+  assignments(
+    params: SupervisorListQuery = {},
+  ): Promise<Paginated<ProductionAssignmentWithRelations>> {
     return apiRequest("GET", ENDPOINTS.assignments.list, { query: params });
   },
   createAssignment(payload: CreateAssignmentRequest): Promise<ProductionAssignmentWithRelations> {
     return apiRequest("POST", ENDPOINTS.assignments.create, { body: payload });
   },
-  workLogs(params: SupervisorListQuery & { status?: WorkLogStatus } = {}): Promise<Paginated<WorkLogWithRelations>> {
+  workLogs(
+    params: SupervisorListQuery & { status?: WorkLogStatus } = {},
+  ): Promise<Paginated<WorkLogWithRelations>> {
     return apiRequest("GET", ENDPOINTS.workLogs.list, { query: params });
   },
   approveWorkLog(id: string): Promise<WorkLogWithRelations> {
@@ -68,23 +75,44 @@ export const supervisorService = {
   rejectWorkLog(id: string, payload: ReviewWorkLogRequest): Promise<WorkLogWithRelations> {
     return apiRequest("POST", ENDPOINTS.workLogs.reject(id), { body: payload });
   },
-  materialRequests(params: SupervisorListQuery & { status?: MaterialRequestStatus } = {}): Promise<Paginated<MaterialRequestWithRelations>> {
-    return apiRequest("GET", ENDPOINTS.materialRequests.list, { query: params });
+  materialRequests(
+    params: SupervisorListQuery & { status?: MaterialRequestStatus } = {},
+  ): Promise<Paginated<MaterialRequestWithRelations>> {
+    return apiRequest("GET", ENDPOINTS.materialRequests.list, {
+      query: params,
+    });
   },
-  createMaterialRequest(payload: CreateMaterialRequestRequest): Promise<MaterialRequestWithRelations> {
-    return apiRequest("POST", ENDPOINTS.materialRequests.create, { body: payload });
+  createMaterialRequest(
+    payload: CreateMaterialRequestRequest,
+  ): Promise<MaterialRequestWithRelations> {
+    return apiRequest("POST", ENDPOINTS.materialRequests.create, {
+      body: payload,
+    });
   },
-  lineIssues(params: SupervisorListQuery & { status?: "open" | "resolved"; severity?: string; issue_type?: string } = {}): Promise<Paginated<LineIssueWithRelations>> {
+  lineIssues(
+    params: SupervisorListQuery & {
+      status?: "open" | "resolved";
+      severity?: string;
+      issue_type?: string;
+    } = {},
+  ): Promise<Paginated<LineIssueWithRelations>> {
     return apiRequest("GET", ENDPOINTS.lineIssues.list, { query: params });
   },
   createLineIssue(payload: CreateLineIssueRequest): Promise<LineIssueWithRelations> {
     return apiRequest("POST", ENDPOINTS.lineIssues.create, { body: payload });
   },
-  escalateLineIssue(id: string, payload: EscalateLineIssueRequest): Promise<LineIssueWithRelations> {
-    return apiRequest("POST", ENDPOINTS.lineIssues.escalate(id), { body: payload });
+  escalateLineIssue(
+    id: string,
+    payload: EscalateLineIssueRequest,
+  ): Promise<LineIssueWithRelations> {
+    return apiRequest("POST", ENDPOINTS.lineIssues.escalate(id), {
+      body: payload,
+    });
   },
   resolveLineIssue(id: string, payload: ResolveLineIssueRequest): Promise<LineIssueWithRelations> {
-    return apiRequest("POST", ENDPOINTS.lineIssues.resolve(id), { body: payload });
+    return apiRequest("POST", ENDPOINTS.lineIssues.resolve(id), {
+      body: payload,
+    });
   },
 };
 

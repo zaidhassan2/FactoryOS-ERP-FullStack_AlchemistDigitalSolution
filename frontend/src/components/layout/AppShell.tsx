@@ -80,10 +80,7 @@ function UserMenu({ user }: { user: SessionUser }) {
           </span>
         </span>
         <ChevronDown
-          className={cn(
-            "h-3.5 w-3.5 text-[#666157] transition-transform",
-            open && "rotate-180"
-          )}
+          className={cn("h-3.5 w-3.5 text-[#666157] transition-transform", open && "rotate-180")}
           strokeWidth={1.5}
           aria-hidden="true"
         />
@@ -97,12 +94,8 @@ function UserMenu({ user }: { user: SessionUser }) {
           className="glass-card absolute right-0 z-40 mt-2 w-72 rounded-2xl p-2"
         >
           <div className="px-3 py-2.5">
-            <p className="truncate text-sm font-normal text-[#1A1A1A]">
-              {user.full_name}
-            </p>
-            <p className="truncate text-xs font-light text-[#666157]">
-              {user.email}
-            </p>
+            <p className="truncate text-sm font-normal text-[#1A1A1A]">{user.full_name}</p>
+            <p className="truncate text-xs font-light text-[#666157]">{user.email}</p>
             <p className="mt-1.5 inline-flex rounded-full bg-white/70 px-2 py-0.5 text-[11px] text-[#1A1A1A]">
               {roleLabel} · {departmentLabel}
             </p>
@@ -125,7 +118,11 @@ function UserMenu({ user }: { user: SessionUser }) {
             className="focus-ring flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-[#1A1A1A] hover:bg-white/70 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {logout.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden="true" />
+              <Loader2
+                className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
             ) : (
               <LogOut className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             )}
@@ -182,10 +179,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   useEffect(() => {
-    if (
-      session.data?.must_change_password &&
-      pathname !== "/account"
-    ) {
+    if (session.data?.must_change_password && pathname !== "/account") {
       router.replace("/account?force=1");
     }
   }, [session.data, pathname, router]);
@@ -221,8 +215,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const user = session.data;
-  const isForcedRedirect =
-    user.must_change_password && pathname !== "/account";
+  const isForcedRedirect = user.must_change_password && pathname !== "/account";
 
   return (
     <div className="min-h-screen lg:flex">
@@ -233,11 +226,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
 
-      <DesktopSidebar
-        role={user.role}
-        collapsed={collapsed}
-        onToggle={toggleCollapsed}
-      />
+      <DesktopSidebar role={user.role} collapsed={collapsed} onToggle={toggleCollapsed} />
 
       <Drawer
         open={mobileNavOpen}
@@ -267,12 +256,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Menu className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
             </button>
             <div className="lg:hidden">
-              <BrandLogo
-                variant="full"
-                tone="dark"
-                size="sm"
-                href={user.home_route}
-              />
+              <BrandLogo variant="full" tone="dark" size="sm" href={user.home_route} />
             </div>
             <p className="hidden text-sm font-light text-[#666157] lg:block">
               {ROLE_LABELS[user.role]} workspace

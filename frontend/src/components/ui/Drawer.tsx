@@ -63,21 +63,16 @@ export function Drawer({
       className={cn(
         "border-white/80 bg-[#F8F5EE] p-0 text-[#1A1A1A] shadow-2xl backdrop:bg-[#1A1A1A]/40 backdrop:backdrop-blur-sm",
         SIDE_CLASSES[side],
-        className
+        className,
       )}
     >
       <div className="flex h-full max-h-[inherit] flex-col">
         <div className="flex items-start justify-between gap-4 border-b border-[#1A1A1A]/8 px-5 py-4">
           <div className="min-w-0">
-            <h2
-              id={titleId}
-              className="text-base font-normal tracking-[-0.015em] text-[#1A1A1A]"
-            >
+            <h2 id={titleId} className="text-base font-normal tracking-[-0.015em] text-[#1A1A1A]">
               {title}
             </h2>
-            {description && (
-              <p className="mt-1 text-sm font-light text-[#666157]">{description}</p>
-            )}
+            {description && <p className="mt-1 text-sm font-light text-[#666157]">{description}</p>}
           </div>
           <button
             type="button"

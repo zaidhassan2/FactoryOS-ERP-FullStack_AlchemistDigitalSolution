@@ -1,11 +1,4 @@
-import {
-  Activity,
-  Boxes,
-  CheckCircle2,
-  FileText,
-  History,
-  ShieldCheck,
-} from "lucide-react";
+import { Activity, Boxes, CheckCircle2, FileText, History, ShieldCheck } from "lucide-react";
 import { FEATURE_ITEMS, type FeatureItem } from "@/data/content";
 import { Reveal } from "./Reveal";
 
@@ -41,11 +34,7 @@ export function FeatureGrid() {
             return (
               <Reveal key={feat.id} delay={idx * 45} className="flex">
                 <article className="glass-card flex w-full flex-col rounded-3xl p-7">
-                  <Icon
-                    className="h-5 w-5 text-[#1A1A1A]"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
+                  <Icon className="h-5 w-5 text-[#1A1A1A]" strokeWidth={1.5} aria-hidden="true" />
                   <h3 className="mt-5 text-xl font-normal tracking-[-0.015em] text-[#1A1A1A]">
                     {feat.title}
                   </h3>

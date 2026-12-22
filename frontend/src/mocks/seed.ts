@@ -17,14 +17,13 @@ import type {
 
 export const MOCK_PASSWORD = "FactoryOS#2026";
 
-const uuid = (n: number): string =>
-  `00000000-0000-4000-8000-${n.toString().padStart(12, "0")}`;
+const uuid = (n: number): string => `00000000-0000-4000-8000-${n.toString().padStart(12, "0")}`;
 
 const iso = (date: Date): string => date.toISOString();
 
 const dateOnly = (date: Date): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-    date.getDate()
+    date.getDate(),
   ).padStart(2, "0")}`;
 
 function addDays(base: Date, days: number): Date {

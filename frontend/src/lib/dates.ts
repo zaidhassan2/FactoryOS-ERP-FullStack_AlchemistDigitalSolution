@@ -16,6 +16,12 @@ export function isValidDateOnly(value: string): boolean {
   );
 }
 
+export function addDaysDateOnly(value: string, days: number): string {
+  const [year, month, day] = value.split("-").map(Number);
+  const probe = new Date(Date.UTC(year, month - 1, day + days));
+  return probe.toISOString().slice(0, 10);
+}
+
 export function todayDateOnly(now: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: DEFAULT_TIME_ZONE,

@@ -11,9 +11,7 @@ export function ErrorPageFrame({ children }: ErrorPageFrameProps) {
       <div className="mx-auto flex w-full max-w-4xl items-center justify-between">
         <BrandLogo variant="full" tone="dark" />
       </div>
-      <main className="flex flex-1 items-center justify-center py-10">
-        {children}
-      </main>
+      <main className="flex flex-1 items-center justify-center py-10">{children}</main>
     </div>
   );
 }

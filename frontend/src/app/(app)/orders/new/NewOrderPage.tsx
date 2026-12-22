@@ -6,40 +6,22 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  ClipboardCheck,
-  Layers,
-  Loader2,
-  RotateCw,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Layers, Loader2, RotateCw, ShieldCheck } from "lucide-react";
 import { useSession } from "@/hooks/useAuth";
 import { useBatchPreview, useCreateOrder } from "@/hooks/useOrders";
-import {
-  useDepartments,
-  useProductionLines,
-  useSkus,
-  useUsers,
-} from "@/hooks/useOrganization";
+import { useDepartments, useProductionLines, useSkus, useUsers } from "@/hooks/useOrganization";
 import { getErrorMessage, getFieldErrors } from "@/lib/api-error";
 import { todayDateOnly } from "@/lib/dates";
 import { can } from "@/lib/rbac";
-import {
-  createOrderFormSchema,
-  type CreateOrderFormValues,
-} from "@/lib/validation/orders";
+import { createOrderFormSchema, type CreateOrderFormValues } from "@/lib/validation/orders";
 import type { SessionUser } from "@/types/api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button, buttonStyles } from "@/components/ui/Button";
-import {
-  FormField,
-  Input,
-  formFieldDescribedBy,
-} from "@/components/ui/FormField";
+import { FormField, Input, formFieldDescribedBy } from "@/components/ui/FormField";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { PageSkeleton } from "@/components/ui/Skeletons";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { ImageSlot } from "@/components/ImageSlot";
 
 const ORDER_FIELD_NAMES = [
   "department_id",
@@ -50,13 +32,7 @@ const ORDER_FIELD_NAMES = [
   "due_date",
 ] as const;
 
-function QueryErrorBanner({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) {
+function QueryErrorBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div
       role="alert"
@@ -76,8 +52,7 @@ function NewOrderForm({ user }: { user: SessionUser }) {
   const createOrder = useCreateOrder();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const initialDepartmentId =
-    user.role === "dept_head" ? user.department_id ?? "" : "";
+  const initialDepartmentId = user.role === "dept_head" ? (user.department_id ?? "") : "";
   const isDeptHead = user.role === "dept_head";
   const deptHeadMissingDepartment = isDeptHead && !user.department_id;
 
@@ -110,7 +85,7 @@ function NewOrderForm({ user }: { user: SessionUser }) {
   const optionsEnabled = Boolean(departmentId);
   const linesQuery = useProductionLines(
     { department_id: departmentId || undefined },
-    { enabled: optionsEnabled }
+    { enabled: optionsEnabled },
   );
   const skusQuery = useSkus(
     {
@@ -118,7 +93,7 @@ function NewOrderForm({ user }: { user: SessionUser }) {
       page_size: 100,
       department_id: departmentId || undefined,
     },
-    { enabled: optionsEnabled }
+    { enabled: optionsEnabled },
   );
   const supervisorsQuery = useUsers(
     {
@@ -128,38 +103,32 @@ function NewOrderForm({ user }: { user: SessionUser }) {
       page: 1,
       page_size: 100,
     },
-    { enabled: optionsEnabled }
+    { enabled: optionsEnabled },
   );
   const previewQuery = useBatchPreview(departmentId, {
     enabled: optionsEnabled,
   });
 
-  const departmentOptions: SelectOption[] = (departmentsQuery.data ?? []).map(
-    (department) => ({
-      value: department.id,
-      label: department.name,
-    })
-  );
-  const skuOptions: SelectOption[] = (skusQuery.data?.items ?? []).map(
-    (sku) => ({
-      value: sku.id,
-      label: `${sku.name} (${sku.code})`,
-    })
-  );
+  const departmentOptions: SelectOption[] = (departmentsQuery.data ?? []).map((department) => ({
+    value: department.id,
+    label: department.name,
+  }));
+  const skuOptions: SelectOption[] = (skusQuery.data?.items ?? []).map((sku) => ({
+    value: sku.id,
+    label: `${sku.name} (${sku.code})`,
+  }));
   const lineOptions: SelectOption[] = (linesQuery.data ?? []).map((line) => ({
     value: line.id,
     label: `${line.name} (${line.code})`,
   }));
-  const supervisorOptions: SelectOption[] = (
-    supervisorsQuery.data?.items ?? []
-  ).map((supervisor) => ({
-    value: supervisor.id,
-    label: supervisor.full_name,
-  }));
-
-  const selectedSku = (skusQuery.data?.items ?? []).find(
-    (sku) => sku.id === selectedSkuId
+  const supervisorOptions: SelectOption[] = (supervisorsQuery.data?.items ?? []).map(
+    (supervisor) => ({
+      value: supervisor.id,
+      label: supervisor.full_name,
+    }),
   );
+
+  const selectedSku = (skusQuery.data?.items ?? []).find((sku) => sku.id === selectedSkuId);
 
   function handleDepartmentChange(nextDepartmentId: string) {
     setValue("department_id", nextDepartmentId, {
@@ -179,15 +148,16 @@ function NewOrderForm({ user }: { user: SessionUser }) {
       linesQuery.isError ||
       skusQuery.isError ||
       supervisorsQuery.isError;
-  const optionsErrorMessage = departmentsQuery.isError && !isDeptHead
-    ? getErrorMessage(departmentsQuery.error)
-    : skusQuery.isError
-      ? getErrorMessage(skusQuery.error)
-      : linesQuery.isError
-        ? getErrorMessage(linesQuery.error)
-        : supervisorsQuery.isError
-          ? getErrorMessage(supervisorsQuery.error)
-          : null;
+  const optionsErrorMessage =
+    departmentsQuery.isError && !isDeptHead
+      ? getErrorMessage(departmentsQuery.error)
+      : skusQuery.isError
+        ? getErrorMessage(skusQuery.error)
+        : linesQuery.isError
+          ? getErrorMessage(linesQuery.error)
+          : supervisorsQuery.isError
+            ? getErrorMessage(supervisorsQuery.error)
+            : null;
 
   async function retryAllOptions() {
     const tasks: Promise<unknown>[] = [];
@@ -204,10 +174,7 @@ function NewOrderForm({ user }: { user: SessionUser }) {
 
   const optionsLoading =
     (!isDeptHead && departmentsQuery.isLoading) ||
-    (optionsEnabled &&
-      (skusQuery.isLoading ||
-        linesQuery.isLoading ||
-        supervisorsQuery.isLoading));
+    (optionsEnabled && (skusQuery.isLoading || linesQuery.isLoading || supervisorsQuery.isLoading));
   const formLocked = createOrder.isPending || deptHeadMissingDepartment;
 
   const onSubmit = handleSubmit((values) => {
@@ -238,7 +205,7 @@ function NewOrderForm({ user }: { user: SessionUser }) {
             }
           }
         },
-      }
+      },
     );
   });
 
@@ -298,8 +265,8 @@ function NewOrderForm({ user }: { user: SessionUser }) {
             Order details
           </h2>
           <p className="mt-1 text-xs font-light leading-relaxed text-[#666157]">
-            Choose an active SKU, production line, and supervisor from the same
-            department. Orders cannot be due in the past.
+            Choose an active SKU, production line, and supervisor from the same department. Orders
+            cannot be due in the past.
           </p>
 
           {deptHeadMissingDepartment && (
@@ -307,8 +274,8 @@ function NewOrderForm({ user }: { user: SessionUser }) {
               role="alert"
               className="mt-4 rounded-2xl border border-[#C2331A]/30 bg-[#C2331A]/10 px-4 py-3 text-sm text-[#C2331A]"
             >
-              Your account is not assigned to a department yet. Ask an
-              administrator to assign you before creating production orders.
+              Your account is not assigned to a department yet. Ask an administrator to assign you
+              before creating production orders.
             </div>
           )}
 
@@ -355,26 +322,34 @@ function NewOrderForm({ user }: { user: SessionUser }) {
                 options={departmentOptions}
                 placeholder={departmentPlaceholder}
                 value={departmentId}
-                onChange={(event) =>
-                  handleDepartmentChange(event.target.value)
-                }
+                onChange={(event) => handleDepartmentChange(event.target.value)}
                 error={errors.department_id?.message}
                 disabled={formLocked || departmentsQuery.isLoading}
                 containerClassName="sm:col-span-2"
               />
             )}
 
-            <Select
-              id="sku_id"
-              label="Product SKU"
-              required
-              options={skuOptions}
-              placeholder={skuPlaceholder}
-              error={errors.sku_id?.message}
-              disabled={formLocked || !departmentId || skusQuery.isLoading}
-              containerClassName="sm:col-span-2"
-              {...register("sku_id")}
-            />
+            <div className="space-y-1.5 sm:col-span-2">
+              <Select
+                id="sku_id"
+                label="Product SKU"
+                required
+                options={skuOptions}
+                placeholder={skuPlaceholder}
+                error={errors.sku_id?.message}
+                disabled={formLocked || !departmentId || skusQuery.isLoading}
+                {...register("sku_id")}
+              />
+              {selectedSku && (
+                <div className="flex items-center gap-3 rounded-2xl border border-[#1A1A1A]/10 bg-white/50 p-3">
+                  <ImageSlot id="sku-thumbnail" aspect="1/1" className="h-10 w-10 rounded-lg" />
+                  <div>
+                    <p className="text-sm font-normal text-[#1A1A1A]">{selectedSku.name}</p>
+                    <p className="text-xs text-[#666157]">{selectedSku.code}</p>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <Select
               id="line_id"
@@ -395,15 +370,11 @@ function NewOrderForm({ user }: { user: SessionUser }) {
               placeholder={supervisorPlaceholder}
               error={errors.supervisor_id?.message}
               hint={
-                departmentId &&
-                !supervisorsQuery.isLoading &&
-                supervisorOptions.length === 0
+                departmentId && !supervisorsQuery.isLoading && supervisorOptions.length === 0
                   ? "Ask an administrator to assign an active supervisor to this department."
                   : undefined
               }
-              disabled={
-                formLocked || !departmentId || supervisorsQuery.isLoading
-              }
+              disabled={formLocked || !departmentId || supervisorsQuery.isLoading}
               {...register("supervisor_id")}
             />
 
@@ -432,7 +403,7 @@ function NewOrderForm({ user }: { user: SessionUser }) {
                   errors.target_quantity?.message,
                   selectedSku
                     ? `Measured in ${selectedSku.unit}. Whole numbers from 1 to 1,000,000.`
-                    : "Whole numbers from 1 to 1,000,000."
+                    : "Whole numbers from 1 to 1,000,000.",
                 )}
                 disabled={formLocked}
                 required
@@ -455,7 +426,7 @@ function NewOrderForm({ user }: { user: SessionUser }) {
                 aria-describedby={formFieldDescribedBy(
                   "due_date",
                   errors.due_date?.message,
-                  "Must be today or later."
+                  "Must be today or later.",
                 )}
                 disabled={formLocked}
                 required
@@ -524,11 +495,7 @@ function NewOrderForm({ user }: { user: SessionUser }) {
                   <p className="text-xs font-light text-[#F7F4ED]/85">
                     Could not preview the batch code.
                   </p>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => void previewQuery.refetch()}
-                  >
+                  <Button variant="secondary" size="sm" onClick={() => void previewQuery.refetch()}>
                     Retry preview
                   </Button>
                 </div>
@@ -539,8 +506,8 @@ function NewOrderForm({ user }: { user: SessionUser }) {
               ) : null}
             </div>
             <p className="mt-3 text-xs font-light leading-relaxed text-[#666157]">
-              The server confirms the final batch code when the order is
-              created. Sequence numbers are assigned per department and month.
+              The server confirms the final batch code when the order is created. Sequence numbers
+              are assigned per department and month.
             </p>
           </section>
 
@@ -570,8 +537,7 @@ function NewOrderForm({ user }: { user: SessionUser }) {
                   aria-hidden="true"
                 />
                 <span>
-                  The line supervisor assigns workers and tracks output against
-                  the target.
+                  The line supervisor assigns workers and tracks output against the target.
                 </span>
               </li>
               <li className="flex gap-2.5">
@@ -581,8 +547,7 @@ function NewOrderForm({ user }: { user: SessionUser }) {
                   aria-hidden="true"
                 />
                 <span>
-                  Department heads and admins review progress and can complete
-                  or cancel the order.
+                  Department heads and admins review progress and can complete or cancel the order.
                 </span>
               </li>
             </ul>
@@ -620,11 +585,7 @@ export function NewOrderPage() {
           description="Create a production order for an active SKU and line."
           actions={
             <Link href="/orders" className={buttonStyles("secondary", "sm")}>
-              <ArrowLeft
-                className="h-3.5 w-3.5"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               Back to orders
             </Link>
           }

@@ -71,11 +71,7 @@ export function DataTable<T>({
   if (rows.length === 0) {
     return (
       <div className={cn("glass-card rounded-2xl", className)}>
-        <EmptyState
-          title={emptyTitle}
-          description={emptyDescription}
-          action={emptyAction}
-        />
+        <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
       </div>
     );
   }
@@ -108,7 +104,7 @@ export function DataTable<T>({
                       className={cn(
                         "px-4 py-3 text-xs font-medium uppercase tracking-[0.06em] text-[#666157]",
                         alignClass(column.align),
-                        column.className
+                        column.className,
                       )}
                     >
                       {column.sortable && onSortChange ? (
@@ -120,12 +116,24 @@ export function DataTable<T>({
                           {column.header}
                           {isSorted ? (
                             sort?.order === "asc" ? (
-                              <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <ArrowUp
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
                             ) : (
-                              <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <ArrowDown
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
                             )
                           ) : (
-                            <ArrowUpDown className="h-3.5 w-3.5 opacity-50" strokeWidth={1.75} aria-hidden="true" />
+                            <ArrowUpDown
+                              className="h-3.5 w-3.5 opacity-50"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
                           )}
                         </button>
                       ) : (
@@ -148,7 +156,7 @@ export function DataTable<T>({
                       className={cn(
                         "px-4 py-3.5 align-middle font-light text-[#1A1A1A]",
                         alignClass(column.align),
-                        column.className
+                        column.className,
                       )}
                     >
                       {column.render(row)}
@@ -168,13 +176,8 @@ export function DataTable<T>({
               {columns
                 .filter((column) => !column.hideOnMobile)
                 .map((column) => (
-                  <div
-                    key={column.key}
-                    className="flex items-start justify-between gap-3 text-sm"
-                  >
-                    <dt className="shrink-0 text-xs text-[#666157]">
-                      {column.header}
-                    </dt>
+                  <div key={column.key} className="flex items-start justify-between gap-3 text-sm">
+                    <dt className="shrink-0 text-xs text-[#666157]">{column.header}</dt>
                     <dd className="min-w-0 text-right font-light text-[#1A1A1A] [overflow-wrap:anywhere]">
                       {column.render(row)}
                     </dd>

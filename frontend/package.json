@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "format": "prettier --write src"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.22",
@@ -36,6 +37,7 @@
     "@types/three": "^0.174.0",
     "eslint": "^9",
     "eslint-config-next": "^15.2.0",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

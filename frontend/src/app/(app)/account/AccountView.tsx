@@ -26,9 +26,7 @@ function ProfileRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl bg-white/45 px-4 py-3">
       <dt className="text-xs text-[#666157]">{label}</dt>
-      <dd className="mt-1 text-sm font-light text-[#1A1A1A] [overflow-wrap:anywhere]">
-        {value}
-      </dd>
+      <dd className="mt-1 text-sm font-light text-[#1A1A1A] [overflow-wrap:anywhere]">{value}</dd>
     </div>
   );
 }
@@ -86,9 +84,7 @@ export function AccountView() {
       {
         onSuccess: () => {
           toast.success(
-            forced
-              ? "Password updated. You can continue to your workspace."
-              : "Password changed"
+            forced ? "Password updated. You can continue to your workspace." : "Password changed",
           );
           reset({
             current_password: "",
@@ -104,17 +100,13 @@ export function AccountView() {
           setSubmitError(message);
           toast.error(message);
           const fieldErrors = getFieldErrors(error);
-          for (const field of [
-            "current_password",
-            "new_password",
-            "confirm_password",
-          ] as const) {
+          for (const field of ["current_password", "new_password", "confirm_password"] as const) {
             if (fieldErrors[field]) {
               setError(field, { type: "server", message: fieldErrors[field] });
             }
           }
         },
-      }
+      },
     );
   });
 
@@ -141,7 +133,8 @@ export function AccountView() {
           <div>
             <p className="font-medium">Password change required</p>
             <p className="mt-0.5 font-light">
-              Your account was set up with a temporary password. Change it now to open the rest of your workspace.
+              Your account was set up with a temporary password. Change it now to open the rest of
+              your workspace.
             </p>
           </div>
         </div>
@@ -226,9 +219,17 @@ export function AccountView() {
               {ruleStatus.map((rule) => (
                 <li key={rule.label} className="flex items-center gap-1.5 text-xs">
                   {rule.met ? (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#3F7D58]" strokeWidth={2} aria-hidden="true" />
+                    <Check
+                      className="h-3.5 w-3.5 shrink-0 text-[#3F7D58]"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <Circle className="h-3.5 w-3.5 shrink-0 text-[#9A9488]" strokeWidth={1.5} aria-hidden="true" />
+                    <Circle
+                      className="h-3.5 w-3.5 shrink-0 text-[#9A9488]"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                   )}
                   <span className={rule.met ? "text-[#2F6245]" : "text-[#666157]"}>
                     {rule.label}

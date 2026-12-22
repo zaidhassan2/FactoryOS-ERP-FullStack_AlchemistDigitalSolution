@@ -9,7 +9,7 @@ export type ButtonSize = "sm" | "md";
 export function buttonStyles(
   variant: ButtonVariant = "primary",
   size: ButtonSize = "md",
-  className?: string
+  className?: string,
 ): string {
   const base =
     "focus-ring inline-flex items-center justify-center gap-2 rounded-full font-normal transition-colors disabled:cursor-not-allowed disabled:opacity-55";
@@ -20,8 +20,7 @@ export function buttonStyles(
   const variants: Record<ButtonVariant, string> = {
     primary:
       "bg-[#1A1A1A] text-[#F7F4ED] shadow-[0_12px_24px_-14px_rgba(26,26,26,0.5)] hover:bg-[#2A2A2A]",
-    secondary:
-      "border border-[#1A1A1A]/15 bg-white/70 text-[#1A1A1A] hover:bg-white",
+    secondary: "border border-[#1A1A1A]/15 bg-white/70 text-[#1A1A1A] hover:bg-white",
     ghost: "text-[#1A1A1A] hover:bg-[#1A1A1A]/5",
     danger:
       "bg-[#C2331A] text-white shadow-[0_12px_24px_-14px_rgba(194,51,26,0.5)] hover:bg-[#A92A15]",
@@ -48,7 +47,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     type = "button",
     ...rest
   },
-  ref
+  ref,
 ) {
   return (
     <button
@@ -60,7 +59,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...rest}
     >
       {loading && (
-        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" strokeWidth={1.75} aria-hidden="true" />
+        <Loader2
+          className="h-4 w-4 animate-spin motion-reduce:animate-none"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
       )}
       {loading && loadingLabel ? loadingLabel : children}
     </button>

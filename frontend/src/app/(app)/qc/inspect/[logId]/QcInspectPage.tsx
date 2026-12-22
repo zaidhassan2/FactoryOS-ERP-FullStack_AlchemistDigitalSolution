@@ -50,8 +50,13 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
     },
   });
 
+  const detail = detailQuery.data;
+  const submittedUnits = detail?.work_log.units_completed ?? 0;
+
+  const passedUnits = Number(watch("passed_units") || 0);
   const defectiveUnits = Number(watch("defective_units") || 0);
   const defectReason = watch("defect_reason");
+  const unitsToAccountFor = submittedUnits - passedUnits - defectiveUnits;
 
   function onSubmit(values: CreateQcInspectionFormValues) {
     const payload: CreateQcInspectionPayload = {
@@ -103,7 +108,6 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
     );
   }
 
-  const detail = detailQuery.data;
   if (!detail) return null;
 
   if (detail.already_inspected) {
@@ -121,17 +125,20 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
     );
   }
 
-  const submittedUnits = detail.work_log.units_completed;
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Inspect batch"
         description={`QC review for ${detail.work_log.batch_code}`}
         actions={
-          <Button variant="secondary" onClick={() => router.push("/qc")}>
-            Back to queue
-          </Button>
+          <div className="flex items-center gap-3">
+            {detail.is_reinspection && (
+              <span className="rounded-full bg-[#F5B82E]/20 px-3 py-1 text-xs font-medium text-[#1A1A1A]">Re-inspection</span>
+            )}
+            <Button variant="secondary" onClick={() => router.push("/qc")}>
+              Back to queue
+            </Button>
+          </div>
         }
       />
 
@@ -185,6 +192,10 @@ export function QcInspectPage({ params }: { params: Promise<{ logId: string }> }
                 invalid={Boolean(errors.defective_units)}
               />
             </FormField>
+          </div>
+
+          <div className={`rounded-xl border px-4 py-3 text-sm ${unitsToAccountFor === 0 ? "border-[#3F7D58]/30 bg-[#3F7D58]/10 text-[#3F7D58]" : "border-[#C2331A]/30 bg-[#C2331A]/10 text-[#C2331A]"}`}>
+            Units to account for: {unitsToAccountFor} (must be 0)
           </div>
 
           {defectiveUnits > 0 && (

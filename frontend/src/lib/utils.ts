@@ -37,10 +37,7 @@ export function formatDateOnly(isoDate: string | null): string {
   return format(date, "d MMM yyyy");
 }
 
-export function sanitizeNextPath(
-  next: string | null | undefined,
-  fallback: string
-): string {
+export function sanitizeNextPath(next: string | null | undefined, fallback: string): string {
   if (!next) return fallback;
   const trimmed = next.trim();
   if (!trimmed.startsWith("/")) return fallback;
@@ -59,9 +56,7 @@ export function sanitizeNextPath(
 export function findActiveHref(pathname: string, hrefs: string[]): string | null {
   let best: string | null = null;
   for (const href of hrefs) {
-    const matches =
-      pathname === href ||
-      (href !== "/" && pathname.startsWith(`${href}/`));
+    const matches = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
     if (matches && (!best || href.length > best.length)) {
       best = href;
     }

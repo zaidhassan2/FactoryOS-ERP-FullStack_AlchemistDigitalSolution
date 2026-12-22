@@ -88,7 +88,7 @@ export const IMAGE_SLOTS = [
   },
   {
     id: "brand-logo-full",
-    page: "BrandLogo variant=\"full\" (landing navbar and footer, sidebar, login, error pages)",
+    page: 'BrandLogo variant="full" (landing navbar and footer, sidebar, login, error pages)',
     aspectRatio: "4:1",
     recommendedPx: "480 x 120",
     purpose: "Full FactoryOS wordmark with mark; replaces the inline SVG mark when supplied.",
@@ -97,7 +97,7 @@ export const IMAGE_SLOTS = [
   },
   {
     id: "brand-logo-mark",
-    page: "BrandLogo variant=\"mark\" (collapsed sidebar, compact contexts)",
+    page: 'BrandLogo variant="mark" (collapsed sidebar, compact contexts)',
     aspectRatio: "1:1",
     recommendedPx: "128 x 128",
     purpose: "Square FactoryOS brand mark; replaces the inline SVG mark when supplied.",
@@ -110,11 +110,9 @@ export type ImageSlotId = (typeof IMAGE_SLOTS)[number]["id"];
 
 export type ImageSlotDefinition = (typeof IMAGE_SLOTS)[number];
 
-const IMAGE_SLOT_MAP: Record<ImageSlotId, ImageSlotDefinition> =
-  Object.fromEntries(IMAGE_SLOTS.map((slot) => [slot.id, slot])) as Record<
-    ImageSlotId,
-    ImageSlotDefinition
-  >;
+const IMAGE_SLOT_MAP: Record<ImageSlotId, ImageSlotDefinition> = Object.fromEntries(
+  IMAGE_SLOTS.map((slot) => [slot.id, slot]),
+) as Record<ImageSlotId, ImageSlotDefinition>;
 
 export function getImageSlot(id: ImageSlotId): ImageSlotDefinition {
   return IMAGE_SLOT_MAP[id];

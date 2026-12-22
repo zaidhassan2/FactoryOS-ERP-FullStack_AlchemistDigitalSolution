@@ -28,9 +28,8 @@ export function Hero({ hasCustomModel }: HeroProps) {
           </h1>
 
           <p className="mt-6 max-w-lg text-[1.05rem] font-light leading-[1.6] text-[#666157] sm:text-[1.125rem]">
-            FactoryOS is a role-based factory ERP. From the machine operator to
-            the CEO, every role sees and controls exactly what their job
-            requires.
+            FactoryOS is a role-based factory ERP. From the machine operator to the CEO, every role
+            sees and controls exactly what their job requires.
           </p>
 
           <div className="mt-9 w-full max-w-[260px]">

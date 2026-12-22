@@ -9,9 +9,7 @@ import { FinalCta } from "@/components/FinalCta";
 import { Footer } from "@/components/Footer";
 
 export default function HomePage() {
-  const hasCustomModel = existsSync(
-    path.join(process.cwd(), "public", "models", "factory.glb")
-  );
+  const hasCustomModel = existsSync(path.join(process.cwd(), "public", "models", "factory.glb"));
 
   return (
     <div className="relative min-h-screen">

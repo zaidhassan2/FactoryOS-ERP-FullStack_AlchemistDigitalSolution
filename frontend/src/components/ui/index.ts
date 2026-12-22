@@ -15,4 +15,9 @@ export { Select, type SelectOption } from "@/components/ui/Select";
 export { CardSkeleton, PageSkeleton, Skeleton, TableSkeleton } from "@/components/ui/Skeletons";
 export { StatCard } from "@/components/ui/StatCard";
 export { StatusBadge } from "@/components/ui/StatusBadge";
-export { DefectTrendChart, TargetVsActualChart, type DefectTrendPoint, type TargetVsActualPoint } from "@/components/ui/Charts";
+export {
+  DefectTrendChart,
+  TargetVsActualChart,
+  type DefectTrendPoint,
+  type TargetVsActualPoint,
+} from "@/components/ui/Charts";

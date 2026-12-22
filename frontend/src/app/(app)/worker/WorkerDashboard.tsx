@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Clock, ClipboardList, Timer, FileText } from "lucide-react";
-import { useWorkerShift, useWorkerTasks, useWorkerSubmissions, useMyAttendance, useClockIn, useClockOut } from "@/hooks/useWorker";
+import {
+  useWorkerShift,
+  useWorkerTasks,
+  useWorkerSubmissions,
+  useMyAttendance,
+  useClockIn,
+  useClockOut,
+} from "@/hooks/useWorker";
 import { todayDateOnly } from "@/lib/dates";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
@@ -25,16 +32,57 @@ function formatElapsed(minutes: number): string {
 }
 
 const taskColumns: DataTableColumn<ProductionAssignmentWithRelations>[] = [
-  { key: "order", header: "Order", render: (row) => <div><p className="font-normal">{row.order_number}</p><p className="text-xs text-[#666157]">{row.batch_code}</p></div> },
-  { key: "target", header: "Target", render: (row) => <span className="tabular-nums">{row.unit_target} {row.sku_unit}</span> },
-  { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+  {
+    key: "order",
+    header: "Order",
+    render: (row) => (
+      <div>
+        <p className="font-normal">{row.order_number}</p>
+        <p className="text-xs text-[#666157]">{row.batch_code}</p>
+      </div>
+    ),
+  },
+  {
+    key: "target",
+    header: "Target",
+    render: (row) => (
+      <span className="tabular-nums">
+        {row.unit_target} {row.sku_unit}
+      </span>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    render: (row) => <StatusBadge status={row.status} />,
+  },
 ];
 
 const submissionColumns: DataTableColumn<WorkLogWithRelations & { qc_result: string | null }>[] = [
-  { key: "batch", header: "Batch", render: (row) => <span className="font-normal">{row.batch_code}</span> },
-  { key: "units", header: "Units", render: (row) => <span className="tabular-nums">{row.units_completed} / {row.target_quantity}</span> },
-  { key: "status", header: "Status", render: (row) => <StatusBadge status={row.qc_result ?? row.status} /> },
-  { key: "submitted", header: "Submitted", render: (row) => <span className="text-xs">{formatDateTime(row.submitted_at)}</span> },
+  {
+    key: "batch",
+    header: "Batch",
+    render: (row) => <span className="font-normal">{row.batch_code}</span>,
+  },
+  {
+    key: "units",
+    header: "Units",
+    render: (row) => (
+      <span className="tabular-nums">
+        {row.units_completed} / {row.target_quantity}
+      </span>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    render: (row) => <StatusBadge status={row.qc_result ?? row.status} />,
+  },
+  {
+    key: "submitted",
+    header: "Submitted",
+    render: (row) => <span className="text-xs">{formatDateTime(row.submitted_at)}</span>,
+  },
 ];
 
 export function WorkerDashboard() {
@@ -45,7 +93,10 @@ export function WorkerDashboard() {
   const shiftQuery = useWorkerShift(today);
   const tasksQuery = useWorkerTasks({ page_size: 5, status: "assigned" });
   const submissionsQuery = useWorkerSubmissions({ page_size: 5 });
-  const attendanceQuery = useMyAttendance({ page_size: 1, include_summary: true });
+  const attendanceQuery = useMyAttendance({
+    page_size: 1,
+    include_summary: true,
+  });
 
   const clockIn = useClockIn();
   const clockOut = useClockOut();
@@ -64,14 +115,17 @@ export function WorkerDashboard() {
 
   function handleClockOut() {
     const minutes = parseInt(breakMinutes, 10) || 0;
-    clockOut.mutate({ break_minutes: minutes }, {
-      onSuccess: () => {
-        toast.success("Clocked out");
-        setClockOutOpen(false);
-        setBreakMinutes("0");
+    clockOut.mutate(
+      { break_minutes: minutes },
+      {
+        onSuccess: () => {
+          toast.success("Clocked out");
+          setClockOutOpen(false);
+          setBreakMinutes("0");
+        },
+        onError: (error) => toast.error(getErrorMessage(error)),
       },
-      onError: (error) => toast.error(getErrorMessage(error)),
-    });
+    );
   }
 
   return (
@@ -107,7 +161,11 @@ export function WorkerDashboard() {
         <StatCard
           label="Elapsed time"
           value={isClockedIn ? formatElapsed(elapsedMinutes) : "—"}
-          hint={shift?.clock_in ? `Since ${formatDateTime(shift.clock_in)}` : "Clock in to start tracking"}
+          hint={
+            shift?.clock_in
+              ? `Since ${formatDateTime(shift.clock_in)}`
+              : "Clock in to start tracking"
+          }
           icon={Timer}
           loading={shiftQuery.isLoading}
         />
@@ -134,7 +192,10 @@ export function WorkerDashboard() {
               <h2 className="text-base font-normal text-[#1A1A1A]">Today&apos;s tasks</h2>
               <p className="mt-1 text-xs text-[#666157]">Assignments on your line</p>
             </div>
-            <Link href="/worker/tasks" className="text-sm text-[#1A1A1A] underline underline-offset-4">
+            <Link
+              href="/worker/tasks"
+              className="text-sm text-[#1A1A1A] underline underline-offset-4"
+            >
               View all
             </Link>
           </div>
@@ -159,7 +220,10 @@ export function WorkerDashboard() {
               <h2 className="text-base font-normal text-[#1A1A1A]">Recent submissions</h2>
               <p className="mt-1 text-xs text-[#666157]">Your output log status</p>
             </div>
-            <Link href="/worker/output" className="text-sm text-[#1A1A1A] underline underline-offset-4">
+            <Link
+              href="/worker/output"
+              className="text-sm text-[#1A1A1A] underline underline-offset-4"
+            >
               View all
             </Link>
           </div>
@@ -187,7 +251,11 @@ export function WorkerDashboard() {
         dismissible={!clockOut.isPending}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setClockOutOpen(false)} disabled={clockOut.isPending}>
+            <Button
+              variant="secondary"
+              onClick={() => setClockOutOpen(false)}
+              disabled={clockOut.isPending}
+            >
               Cancel
             </Button>
             <Button onClick={handleClockOut} loading={clockOut.isPending}>

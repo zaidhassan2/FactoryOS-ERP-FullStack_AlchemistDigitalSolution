@@ -16,12 +16,7 @@ export interface ApiRequestOptions {
   skipCsrf?: boolean;
 }
 
-const MUTATING_METHODS: readonly HttpMethod[] = [
-  "POST",
-  "PUT",
-  "PATCH",
-  "DELETE",
-];
+const MUTATING_METHODS: readonly HttpMethod[] = ["POST", "PUT", "PATCH", "DELETE"];
 
 let csrfToken: string | null = null;
 let redirecting = false;
@@ -30,9 +25,7 @@ export function setCsrfToken(token: string | null): void {
   csrfToken = token;
 }
 
-function buildQueryString(
-  query?: ApiRequestOptions["query"]
-): string {
+function buildQueryString(query?: ApiRequestOptions["query"]): string {
   if (!query) return "";
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -50,7 +43,7 @@ function redirectTo(path: string): void {
   window.location.assign(path);
 }
 
-function handleErrorStatus(error: ApiError, skipAuthRedirect: boolean): void {
+function handleErrorStatus(error: ApiError, skipAuthRedirect: boolean, method: HttpMethod): void {
   if (typeof window === "undefined") return;
   const isLoginPage = window.location.pathname === "/login";
   if (error.status === 401) {
@@ -61,28 +54,31 @@ function handleErrorStatus(error: ApiError, skipAuthRedirect: boolean): void {
   }
   if (error.status === 403 && error.code !== "CSRF_INVALID") {
     if (skipAuthRedirect || isLoginPage) return;
-    redirectTo("/forbidden");
+    if (method === "GET") {
+      redirectTo("/forbidden");
+    } else {
+      toast.error(error.message || "You do not have permission to perform this action.");
+    }
   }
 }
 
 async function ensureCsrfToken(): Promise<void> {
   if (csrfToken) return;
-  const data = await executeRequest<{ csrf_token: string }>(
-    "GET",
-    ENDPOINTS.auth.csrf,
-    { skipAuthRedirect: true, skipCsrf: true }
-  );
+  const data = await executeRequest<{ csrf_token: string }>("GET", ENDPOINTS.auth.csrf, {
+    skipAuthRedirect: true,
+    skipCsrf: true,
+  });
   if (data.csrf_token) setCsrfToken(data.csrf_token);
 }
 
 async function executeRequest<T>(
   method: HttpMethod,
   path: string,
-  options: ApiRequestOptions = {}
+  options: ApiRequestOptions = {},
 ): Promise<T> {
   const queryString = buildQueryString(options.query);
 
-  if (IS_MOCK_MODE) {
+  if (IS_MOCK_MODE && process.env.NODE_ENV === "development") {
     const { handleMockRequest } = await import("@/mocks/handler");
     const result = await handleMockRequest({
       method,
@@ -136,7 +132,7 @@ async function executeRequest<T>(
     throw new ApiError(
       0,
       "NETWORK_ERROR",
-      "Unable to reach the server. Check your connection and try again."
+      "Unable to reach the server. Check your connection and try again.",
     );
   }
 
@@ -167,7 +163,7 @@ async function executeRequest<T>(
 export async function apiRequest<T>(
   method: HttpMethod,
   path: string,
-  options: ApiRequestOptions = {}
+  options: ApiRequestOptions = {},
 ): Promise<T> {
   const isMutation = MUTATING_METHODS.includes(method);
   let attemptedCsrfRetry = false;
@@ -180,17 +176,12 @@ export async function apiRequest<T>(
       return await executeRequest<T>(method, path, options);
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
-      if (
-        isMutation &&
-        error.code === "CSRF_INVALID" &&
-        !attemptedCsrfRetry &&
-        !options.skipCsrf
-      ) {
+      if (isMutation && error.code === "CSRF_INVALID" && !attemptedCsrfRetry && !options.skipCsrf) {
         attemptedCsrfRetry = true;
         setCsrfToken(null);
         continue;
       }
-      handleErrorStatus(error, Boolean(options.skipAuthRedirect));
+      handleErrorStatus(error, Boolean(options.skipAuthRedirect), method);
       throw error;
     }
   }
@@ -198,7 +189,7 @@ export async function apiRequest<T>(
 
 export function applyServerFieldErrors(
   error: unknown,
-  setError: (field: string, message: string) => void
+  setError: (field: string, message: string) => void,
 ): boolean {
   const fieldErrors = getFieldErrors(error);
   const entries = Object.entries(fieldErrors);

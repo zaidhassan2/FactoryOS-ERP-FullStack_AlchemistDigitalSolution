@@ -11,13 +11,7 @@ interface PaginationProps {
   onPageChange: (page: number) => void;
 }
 
-export function Pagination({
-  page,
-  totalPages,
-  total,
-  pageSize,
-  onPageChange,
-}: PaginationProps) {
+export function Pagination({ page, totalPages, total, pageSize, onPageChange }: PaginationProps) {
   if (total <= 0) return null;
   const safeTotalPages = Math.max(1, totalPages);
   const start = (page - 1) * pageSize + 1;
@@ -37,8 +31,7 @@ export function Pagination({
     >
       <p className="text-xs font-light text-[#666157]">
         Showing <span className="tabular-nums">{start}</span>–
-        <span className="tabular-nums">{end}</span> of{" "}
-        <span className="tabular-nums">{total}</span>
+        <span className="tabular-nums">{end}</span> of <span className="tabular-nums">{total}</span>
       </p>
       <div className="flex items-center gap-1.5">
         <Button

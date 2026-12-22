@@ -6,11 +6,7 @@ interface RoleHomePlaceholderProps {
   areaLabel: string;
 }
 
-export function RoleHomePlaceholder({
-  title,
-  description,
-  areaLabel,
-}: RoleHomePlaceholderProps) {
+export function RoleHomePlaceholder({ title, description, areaLabel }: RoleHomePlaceholderProps) {
   return (
     <div className="space-y-6">
       <PageHeader title={title} description={description} />
@@ -22,9 +18,8 @@ export function RoleHomePlaceholder({
           Workspace ready
         </h2>
         <p className="mt-2 max-w-2xl text-sm font-light leading-relaxed text-[#666157]">
-          Sign-in, role-based access, navigation, and account security are live.
-          The data views and daily tools for this area will be added in the next
-          build phase.
+          Sign-in, role-based access, navigation, and account security are live. The data views and
+          daily tools for this area will be added in the next build phase.
         </p>
       </section>
     </div>

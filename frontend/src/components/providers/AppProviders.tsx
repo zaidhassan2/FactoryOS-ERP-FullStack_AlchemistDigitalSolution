@@ -19,7 +19,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
             retry: false,
           },
         },
-      })
+      }),
   );
 
   return (
