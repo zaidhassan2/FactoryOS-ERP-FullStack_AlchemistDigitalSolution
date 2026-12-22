@@ -135,12 +135,7 @@ export default function FactoryScene({
 
         {!lowPower && !reducedMotion && (
           <EffectComposer multisampling={0} frameBufferType={THREE.HalfFloatType}>
-            <Bloom
-              mipmapBlur
-              luminanceThreshold={0.75}
-              intensity={0.85}
-              radius={0.55}
-            />
+            <Bloom mipmapBlur luminanceThreshold={0.75} intensity={0.85} radius={0.55} />
           </EffectComposer>
         )}
       </Canvas>

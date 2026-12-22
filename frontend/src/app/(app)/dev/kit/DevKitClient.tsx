@@ -2,15 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-  Activity,
-  Boxes,
-  CheckCircle2,
-  Clock3,
-  Factory,
-  Package,
-  Users,
-} from "lucide-react";
+import { Activity, Boxes, CheckCircle2, Clock3, Factory, Package, Users } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ImageSlot } from "@/components/ImageSlot";
 import { IMAGE_SLOTS } from "@/data/imageSlots";
@@ -48,10 +40,34 @@ interface DemoRow {
 }
 
 const DEMO_ROWS: DemoRow[] = [
-  { id: "1", name: "Steel Frame 1200mm", batch: "BTC-2612-001", status: "in_progress", units: 120 },
-  { id: "2", name: "Hydraulic Pump Unit HP-20", batch: "ASM-2612-001", status: "pending", units: 60 },
-  { id: "3", name: "Control Valve Assembly", batch: "ASM-2612-002", status: "completed", units: 90 },
-  { id: "4", name: "Retail Carton Pack", batch: "PKG-2612-001", status: "rejected", units: 200 },
+  {
+    id: "1",
+    name: "Steel Frame 1200mm",
+    batch: "BTC-2612-001",
+    status: "in_progress",
+    units: 120,
+  },
+  {
+    id: "2",
+    name: "Hydraulic Pump Unit HP-20",
+    batch: "ASM-2612-001",
+    status: "pending",
+    units: 60,
+  },
+  {
+    id: "3",
+    name: "Control Valve Assembly",
+    batch: "ASM-2612-002",
+    status: "completed",
+    units: 90,
+  },
+  {
+    id: "4",
+    name: "Retail Carton Pack",
+    batch: "PKG-2612-001",
+    status: "rejected",
+    units: 200,
+  },
 ];
 
 const STATUS_SAMPLES = [
@@ -74,11 +90,36 @@ const TARGET_DATA: TargetVsActualPoint[] = [
 ];
 
 const DEFECT_DATA: DefectTrendPoint[] = [
-  { date: "13 Dec", defective_units: 5, inspected_units: 160, defect_rate: 3.1 },
-  { date: "14 Dec", defective_units: 3, inspected_units: 180, defect_rate: 1.7 },
-  { date: "15 Dec", defective_units: 7, inspected_units: 170, defect_rate: 4.1 },
-  { date: "16 Dec", defective_units: 4, inspected_units: 190, defect_rate: 2.1 },
-  { date: "17 Dec", defective_units: 2, inspected_units: 205, defect_rate: 1.0 },
+  {
+    date: "13 Dec",
+    defective_units: 5,
+    inspected_units: 160,
+    defect_rate: 3.1,
+  },
+  {
+    date: "14 Dec",
+    defective_units: 3,
+    inspected_units: 180,
+    defect_rate: 1.7,
+  },
+  {
+    date: "15 Dec",
+    defective_units: 7,
+    inspected_units: 170,
+    defect_rate: 4.1,
+  },
+  {
+    date: "16 Dec",
+    defective_units: 4,
+    inspected_units: 190,
+    defect_rate: 2.1,
+  },
+  {
+    date: "17 Dec",
+    defective_units: 2,
+    inspected_units: 205,
+    defect_rate: 1.0,
+  },
 ];
 
 const CHART_ERROR = new Error("Could not reach the reporting service.");
@@ -95,12 +136,8 @@ function Section({
   return (
     <section className="space-y-4">
       <div>
-        <h2 className="text-lg font-normal tracking-[-0.015em] text-[#1A1A1A]">
-          {title}
-        </h2>
-        {description && (
-          <p className="mt-1 text-xs font-light text-[#666157]">{description}</p>
-        )}
+        <h2 className="text-lg font-normal tracking-[-0.015em] text-[#1A1A1A]">{title}</h2>
+        {description && <p className="mt-1 text-xs font-light text-[#666157]">{description}</p>}
       </div>
       {children}
     </section>
@@ -122,9 +159,7 @@ export function DevKitClient() {
     const key = sort.key as keyof DemoRow;
     const left = String(a[key]);
     const right = String(b[key]);
-    return sort.order === "asc"
-      ? left.localeCompare(right)
-      : right.localeCompare(left);
+    return sort.order === "asc" ? left.localeCompare(right) : right.localeCompare(left);
   });
 
   const columns: DataTableColumn<DemoRow>[] = [
@@ -158,12 +193,11 @@ export function DevKitClient() {
     setSort((previous) =>
       previous.key === key
         ? { key, order: previous.order === "asc" ? "desc" : "asc" }
-        : { key, order: "asc" }
+        : { key, order: "asc" },
     );
   }
 
-  const activeFilters =
-    (filterStatus ? 1 : 0) + (filterSearch.trim() ? 1 : 0);
+  const activeFilters = (filterStatus ? 1 : 0) + (filterSearch.trim() ? 1 : 0);
 
   return (
     <div className="space-y-10">
@@ -197,9 +231,19 @@ export function DevKitClient() {
       <Section title="Stat cards" description="Populated and loading states.">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard label="Orders in progress" value={12} hint="Across all lines" icon={Factory} />
-          <StatCard label="Pending reviews" value={5} hint="Awaiting supervisor" icon={CheckCircle2} />
+          <StatCard
+            label="Pending reviews"
+            value={5}
+            hint="Awaiting supervisor"
+            icon={CheckCircle2}
+          />
           <StatCard label="QC pass rate" value="96.4%" hint="Last 7 days" icon={Activity} />
-          <StatCard label="Low-stock items" value={2} hint="At or below reorder level" icon={Boxes} />
+          <StatCard
+            label="Low-stock items"
+            value={2}
+            hint="At or below reorder level"
+            icon={Boxes}
+          />
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard label="Loading card" value={0} loading />
@@ -225,12 +269,7 @@ export function DevKitClient() {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {IMAGE_SLOTS.map((slot) => (
             <div key={slot.id} className="glass-card rounded-2xl p-3">
-              <ImageSlot
-                id={slot.id}
-                aspect={slot.aspectRatio}
-                className="w-full"
-                sizes="240px"
-              />
+              <ImageSlot id={slot.id} aspect={slot.aspectRatio} className="w-full" sizes="240px" />
               <p className="mt-2 text-xs font-normal text-[#1A1A1A]">{slot.id}</p>
               <p className="text-[11px] font-light text-[#666157]">{slot.aspectRatio}</p>
             </div>
@@ -238,7 +277,10 @@ export function DevKitClient() {
         </div>
       </Section>
 
-      <Section title="Form controls" description="Labels, hints, field-level errors and disabled states.">
+      <Section
+        title="Form controls"
+        description="Labels, hints, field-level errors and disabled states."
+      >
         <div className="glass-card grid gap-5 rounded-2xl p-5 sm:grid-cols-2">
           <FormField label="Project name" htmlFor="dev-name" hint="Shown on the order summary.">
             <Input id="dev-name" placeholder="e.g. Steel Frame 1200mm" />
@@ -267,7 +309,10 @@ export function DevKitClient() {
             error="Choose a production line"
             defaultValue=""
             invalid
-            options={[{ value: "", label: "Select a line" }, { value: "a", label: "Line A" }]}
+            options={[
+              { value: "", label: "Select a line" },
+              { value: "a", label: "Line A" },
+            ]}
           />
           <PasswordInput
             id="dev-password"
@@ -290,7 +335,10 @@ export function DevKitClient() {
         </div>
       </Section>
 
-      <Section title="Filter bar" description="Inline filters on desktop; a bottom sheet on mobile.">
+      <Section
+        title="Filter bar"
+        description="Inline filters on desktop; a bottom sheet on mobile."
+      >
         <FilterBar
           activeFilterCount={activeFilters}
           onReset={() => {
@@ -371,13 +419,20 @@ export function DevKitClient() {
         </div>
       </Section>
 
-      <Section title="States and skeletons" description="Standalone empty and error states plus loading skeletons.">
+      <Section
+        title="States and skeletons"
+        description="Standalone empty and error states plus loading skeletons."
+      >
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="glass-card rounded-2xl">
             <EmptyState
               title="No inspections waiting"
               description="QC-passed and approved batches will appear here."
-              action={<Button size="sm" variant="secondary">View history</Button>}
+              action={
+                <Button size="sm" variant="secondary">
+                  View history
+                </Button>
+              }
             />
           </div>
           <div className="glass-card rounded-2xl">
@@ -443,8 +498,8 @@ export function DevKitClient() {
           }
         >
           <p className="text-sm font-light leading-relaxed text-[#666157]">
-            Modal content sits here with keyboard focus trapped while open. Escape and the
-            close button dismiss it.
+            Modal content sits here with keyboard focus trapped while open. Escape and the close
+            button dismiss it.
           </p>
         </Modal>
 
@@ -490,18 +545,15 @@ export function DevKitClient() {
         </Drawer>
       </Section>
 
-      <Section title="Charts" description="Palette: target grey vs actual orange; defect trend amber line with soft area.">
+      <Section
+        title="Charts"
+        description="Palette: target grey vs actual orange; defect trend amber line with soft area."
+      >
         <div className="grid gap-5 lg:grid-cols-2">
-          <ChartCard
-            title="Target vs Actual"
-            description="Grouped bars by department."
-          >
+          <ChartCard title="Target vs Actual" description="Grouped bars by department.">
             <TargetVsActualChart data={TARGET_DATA} xAxisLabel="Department" yAxisLabel="Units" />
           </ChartCard>
-          <ChartCard
-            title="Defect Trend"
-            description="Daily defective units from QC inspections."
-          >
+          <ChartCard title="Defect Trend" description="Daily defective units from QC inspections.">
             <DefectTrendChart data={DEFECT_DATA} />
           </ChartCard>
           <ChartCard title="Chart loading" loading>

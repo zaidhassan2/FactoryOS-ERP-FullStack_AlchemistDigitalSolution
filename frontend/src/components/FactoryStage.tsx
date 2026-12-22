@@ -156,7 +156,7 @@ export function FactoryStage({
         (entries) => {
           setInView(entries[0]?.isIntersecting ?? true);
         },
-        { threshold: 0.08 }
+        { threshold: 0.08 },
       );
       observer.observe(el);
     }

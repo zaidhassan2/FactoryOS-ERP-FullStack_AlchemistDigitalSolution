@@ -50,14 +50,12 @@ export function ImageSlot({ id, aspect, className, sizes }: ImageSlotProps) {
       style={{ aspectRatio: ratio }}
       className={cn(
         "flex items-center justify-center overflow-hidden rounded-2xl border border-dashed border-[#1A1A1A]/20 bg-[#D8D2C4]/25 p-3 text-center",
-        className
+        className,
       )}
     >
       <div className="flex flex-col items-center justify-center gap-1.5 text-[#666157]">
         <ImageIcon className="h-5 w-5 shrink-0" strokeWidth={1.25} aria-hidden="true" />
-        {isDev && (
-          <span className="text-[11px] leading-tight">Image slot: {id}</span>
-        )}
+        {isDev && <span className="text-[11px] leading-tight">Image slot: {id}</span>}
       </div>
     </div>
   );

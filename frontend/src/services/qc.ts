@@ -12,9 +12,7 @@ import type {
   QcSummaryResponse,
   QcTopDefectsResponse,
 } from "@/types/api";
-import type {
-  QcInspectionWithRelations,
-} from "@/types/domain";
+import type { QcInspectionWithRelations } from "@/types/domain";
 
 export const qcService = {
   summary(date?: string): Promise<QcSummaryResponse> {
@@ -23,7 +21,15 @@ export const qcService = {
     });
   },
 
-  queue(params: { page?: number; page_size?: number; search?: string; sort?: string; order?: "asc" | "desc" } = {}): Promise<QcQueueResponse> {
+  queue(
+    params: {
+      page?: number;
+      page_size?: number;
+      search?: string;
+      sort?: string;
+      order?: "asc" | "desc";
+    } = {},
+  ): Promise<QcQueueResponse> {
     return apiRequest<QcQueueResponse>("GET", ENDPOINTS.qc.queue, {
       query: params,
     });
@@ -45,13 +51,23 @@ export const qcService = {
     });
   },
 
-  defectTrend(params: { date_from?: string; date_to?: string; department_id?: string; line_id?: string; group_by?: "day" | "week" } = {}): Promise<QcDefectTrendResponse> {
+  defectTrend(
+    params: {
+      date_from?: string;
+      date_to?: string;
+      department_id?: string;
+      line_id?: string;
+      group_by?: "day" | "week";
+    } = {},
+  ): Promise<QcDefectTrendResponse> {
     return apiRequest<QcDefectTrendResponse>("GET", ENDPOINTS.qc.defectTrend, {
       query: params,
     });
   },
 
-  topDefects(params: { date_from?: string; date_to?: string; limit?: number } = {}): Promise<QcTopDefectsResponse> {
+  topDefects(
+    params: { date_from?: string; date_to?: string; limit?: number } = {},
+  ): Promise<QcTopDefectsResponse> {
     return apiRequest<QcTopDefectsResponse>("GET", ENDPOINTS.qc.topDefects, {
       query: params,
     });

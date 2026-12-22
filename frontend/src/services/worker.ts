@@ -27,25 +27,25 @@ export const workerService = {
   },
 
   tasks(params: WorkerTaskQuery = {}): Promise<Paginated<ProductionAssignmentWithRelations>> {
-    return apiRequest<Paginated<ProductionAssignmentWithRelations>>(
-      "GET",
-      ENDPOINTS.worker.tasks,
-      { query: params }
-    );
+    return apiRequest<Paginated<ProductionAssignmentWithRelations>>("GET", ENDPOINTS.worker.tasks, {
+      query: params,
+    });
   },
 
   completeTask(id: string): Promise<ProductionAssignmentWithRelations> {
     return apiRequest<ProductionAssignmentWithRelations>(
       "PATCH",
-      ENDPOINTS.worker.completeTask(id)
+      ENDPOINTS.worker.completeTask(id),
     );
   },
 
-  submissions(params: WorkerSubmissionQuery = {}): Promise<Paginated<WorkLogWithRelations & { qc_result: string | null }>> {
+  submissions(
+    params: WorkerSubmissionQuery = {},
+  ): Promise<Paginated<WorkLogWithRelations & { qc_result: string | null }>> {
     return apiRequest<Paginated<WorkLogWithRelations & { qc_result: string | null }>>(
       "GET",
       ENDPOINTS.worker.submissions,
-      { query: params }
+      { query: params },
     );
   },
 

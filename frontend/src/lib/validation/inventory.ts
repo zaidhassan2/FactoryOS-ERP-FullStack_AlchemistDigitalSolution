@@ -7,7 +7,12 @@ const reference = z.string().trim().max(60).optional();
 const destination = z.string().trim().min(2).max(120);
 
 export const receiveSupplyFormSchema = z.object({
-  quantity: z.string().trim().regex(/^\d+$/, "Enter a whole number").refine((value) => Number(value) >= 1, "Quantity must be at least 1").refine((value) => Number(value) <= 1_000_000, "Quantity must be at most 1,000,000"),
+  quantity: z
+    .string()
+    .trim()
+    .regex(/^\d+$/, "Enter a whole number")
+    .refine((value) => Number(value) >= 1, "Quantity must be at least 1")
+    .refine((value) => Number(value) <= 1_000_000, "Quantity must be at most 1,000,000"),
   reference: z.string().trim().max(60).optional(),
   notes: z.string().trim().max(500).optional(),
 });
@@ -38,7 +43,12 @@ export type ReceiveFinishedGoodsPayload = z.infer<typeof receiveFinishedGoodsPay
 
 export const createDispatchLogFormSchema = z.object({
   inventory_item_id: id,
-  quantity: z.string().trim().regex(/^\d+$/, "Enter a whole number").refine((value) => Number(value) >= 1, "Quantity must be at least 1").refine((value) => Number(value) <= 1_000_000, "Quantity must be at most 1,000,000"),
+  quantity: z
+    .string()
+    .trim()
+    .regex(/^\d+$/, "Enter a whole number")
+    .refine((value) => Number(value) >= 1, "Quantity must be at least 1")
+    .refine((value) => Number(value) <= 1_000_000, "Quantity must be at most 1,000,000"),
   destination,
   reference: z.string().trim().max(60).optional(),
   notes: z.string().trim().max(500).optional(),
@@ -62,6 +72,12 @@ export const materialRequestRejectSchema = z.object({
 export type MaterialRequestRejectPayload = z.infer<typeof materialRequestRejectSchema>;
 
 export const materialRequestIssueSchema = z.object({
-  quantity_issued: z.string().trim().regex(/^\d+$/, "Enter a whole number").refine((value) => Number(value) >= 1, "Quantity must be at least 1").refine((value) => Number(value) <= 1_000_000, "Quantity must be at most 1,000,000").optional(),
+  quantity_issued: z
+    .string()
+    .trim()
+    .regex(/^\d+$/, "Enter a whole number")
+    .refine((value) => Number(value) >= 1, "Quantity must be at least 1")
+    .refine((value) => Number(value) <= 1_000_000, "Quantity must be at most 1,000,000")
+    .optional(),
 });
 export type MaterialRequestIssuePayload = z.infer<typeof materialRequestIssueSchema>;

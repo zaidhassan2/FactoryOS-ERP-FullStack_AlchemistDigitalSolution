@@ -1,11 +1,9 @@
 import { z } from "zod";
 import { isValidDateOnly, todayDateOnly } from "@/lib/dates";
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const uuidField = (message: string) =>
-  z.string().trim().regex(UUID_PATTERN, message);
+const uuidField = (message: string) => z.string().trim().regex(UUID_PATTERN, message);
 
 const dueDateField = z
   .string()
@@ -59,11 +57,7 @@ export const orderStatusPayloadSchema = z
     action: z.enum(["complete", "cancel"], {
       error: "Choose a valid order action",
     }),
-    reason: z
-      .string()
-      .trim()
-      .max(500, "Reason must be at most 500 characters")
-      .optional(),
+    reason: z.string().trim().max(500, "Reason must be at most 500 characters").optional(),
   })
   .superRefine((values, ctx) => {
     if (values.action !== "cancel") return;

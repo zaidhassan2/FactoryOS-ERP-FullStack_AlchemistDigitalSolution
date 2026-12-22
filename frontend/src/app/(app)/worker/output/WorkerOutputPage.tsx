@@ -6,8 +6,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useWorkerTasks, useWorkerSubmissions, useCreateWorkLog } from "@/hooks/useWorker";
 import { useOrders } from "@/hooks/useOrders";
-import { todayDateOnly } from "@/lib/dates";
-import { createWorkLogFormSchema, type CreateWorkLogFormValues, type CreateWorkLogPayload } from "@/lib/validation/worker";
+import { addDaysDateOnly, todayDateOnly } from "@/lib/dates";
+import {
+  createWorkLogFormSchema,
+  type CreateWorkLogFormValues,
+  type CreateWorkLogPayload,
+} from "@/lib/validation/worker";
 import { applyServerFieldErrors } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api-error";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -22,12 +26,50 @@ import { formatDateTime } from "@/lib/utils";
 import type { WorkLogWithRelations } from "@/types/domain";
 
 const columns: DataTableColumn<WorkLogWithRelations & { qc_result: string | null }>[] = [
-  { key: "batch", header: "Batch", render: (row) => <div><p className="font-normal">{row.batch_code}</p><p className="text-xs text-[#666157]">{row.order_number}</p></div> },
-  { key: "units", header: "Units", render: (row) => <span className="tabular-nums">{row.units_completed} / {row.target_quantity}</span> },
-  { key: "hours", header: "Hours", render: (row) => <span className="tabular-nums">{row.hours_worked}h</span> },
-  { key: "status", header: "Status", render: (row) => <StatusBadge status={row.qc_result ?? row.status} /> },
-  { key: "rejection", header: "Rejection reason", render: (row) => row.rejection_reason ? <span className="text-xs text-[#C2331A]">{row.rejection_reason}</span> : <span className="text-xs text-[#666157]">—</span> },
-  { key: "submitted", header: "Submitted", render: (row) => <span className="text-xs">{formatDateTime(row.submitted_at)}</span> },
+  {
+    key: "batch",
+    header: "Batch",
+    render: (row) => (
+      <div>
+        <p className="font-normal">{row.batch_code}</p>
+        <p className="text-xs text-[#666157]">{row.order_number}</p>
+      </div>
+    ),
+  },
+  {
+    key: "units",
+    header: "Units",
+    render: (row) => (
+      <span className="tabular-nums">
+        {row.units_completed} / {row.target_quantity}
+      </span>
+    ),
+  },
+  {
+    key: "hours",
+    header: "Hours",
+    render: (row) => <span className="tabular-nums">{row.hours_worked}h</span>,
+  },
+  {
+    key: "status",
+    header: "Status",
+    render: (row) => <StatusBadge status={row.qc_result ?? row.status} />,
+  },
+  {
+    key: "rejection",
+    header: "Rejection reason",
+    render: (row) =>
+      row.rejection_reason ? (
+        <span className="text-xs text-[#C2331A]">{row.rejection_reason}</span>
+      ) : (
+        <span className="text-xs text-[#666157]">—</span>
+      ),
+  },
+  {
+    key: "submitted",
+    header: "Submitted",
+    render: (row) => <span className="text-xs">{formatDateTime(row.submitted_at)}</span>,
+  },
 ];
 
 export function WorkerOutputPage() {
@@ -40,13 +82,20 @@ export function WorkerOutputPage() {
   const ordersQuery = useOrders({ page_size: 100 });
   const createWorkLog = useCreateWorkLog();
 
-  const { register, handleSubmit, reset, setError, setValue, watch, formState: { errors } } = useForm<CreateWorkLogFormValues>({
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<CreateWorkLogFormValues>({
     resolver: zodResolver(createWorkLogFormSchema),
     defaultValues: {
       production_order_id: "",
       sku_id: "",
       batch_code: "",
-      target_quantity: "1",
       units_completed: "0",
       hours_worked: "",
       work_date: today,
@@ -56,10 +105,16 @@ export function WorkerOutputPage() {
 
   const selectedOrderId = watch("production_order_id");
   const selectedOrder = ordersQuery.data?.items.find((order) => order.id === selectedOrderId);
+  const selectedAssignment = tasksQuery.data?.items.find(
+    (task) => task.production_order_id === selectedOrderId,
+  );
 
   const assignedOrders = tasksQuery.data?.items.map((task) => task.production_order_id) ?? [];
-  const availableOrders = (ordersQuery.data?.items ?? []).filter((order) =>
-    assignedOrders.includes(order.id) && order.status !== "completed" && order.status !== "cancelled"
+  const availableOrders = (ordersQuery.data?.items ?? []).filter(
+    (order) =>
+      assignedOrders.includes(order.id) &&
+      order.status !== "completed" &&
+      order.status !== "cancelled",
   );
 
   function onOrderChange(orderId: string) {
@@ -67,10 +122,8 @@ export function WorkerOutputPage() {
     if (order) {
       setValue("sku_id", order.sku_id);
       setValue("batch_code", order.batch_code);
-      setValue("target_quantity", String(order.target_quantity));
       setError("sku_id", {});
       setError("batch_code", {});
-      setError("target_quantity", {});
     }
   }
 
@@ -79,9 +132,8 @@ export function WorkerOutputPage() {
       production_order_id: values.production_order_id,
       sku_id: values.sku_id,
       batch_code: values.batch_code,
-      target_quantity: Number(values.target_quantity),
       units_completed: Number(values.units_completed),
-      hours_worked: values.hours_worked ? Number(values.hours_worked) : undefined,
+      hours_worked: Number(values.hours_worked),
       work_date: values.work_date || undefined,
       notes: values.notes || undefined,
     };
@@ -104,11 +156,7 @@ export function WorkerOutputPage() {
       <PageHeader
         title="Submit output"
         description="Log your production output for supervisor review."
-        actions={
-          <Button onClick={() => setFormOpen(true)}>
-            New submission
-          </Button>
-        }
+        actions={<Button onClick={() => setFormOpen(true)}>New submission</Button>}
       />
 
       <DataTable
@@ -138,7 +186,11 @@ export function WorkerOutputPage() {
         dismissible={!createWorkLog.isPending}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setFormOpen(false)} disabled={createWorkLog.isPending}>
+            <Button
+              variant="secondary"
+              onClick={() => setFormOpen(false)}
+              disabled={createWorkLog.isPending}
+            >
               Cancel
             </Button>
             <Button type="submit" form="work-log-form" loading={createWorkLog.isPending}>
@@ -148,7 +200,12 @@ export function WorkerOutputPage() {
         }
       >
         <form id="work-log-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <FormField label="Production order" htmlFor="order" error={errors.production_order_id?.message} required>
+          <FormField
+            label="Production order"
+            htmlFor="order"
+            error={errors.production_order_id?.message}
+            required
+          >
             <Select
               id="order"
               {...register("production_order_id")}
@@ -172,29 +229,89 @@ export function WorkerOutputPage() {
                   id="sku"
                   {...register("sku_id")}
                   invalid={Boolean(errors.sku_id)}
-                  options={[{ value: selectedOrder.sku_id, label: `${selectedOrder.sku.name} (${selectedOrder.sku.code})` }]}
+                  options={[
+                    {
+                      value: selectedOrder.sku_id,
+                      label: `${selectedOrder.sku.name} (${selectedOrder.sku.code})`,
+                    },
+                  ]}
                   disabled
                 />
               </FormField>
-              <FormField label="Batch code" htmlFor="batch" error={errors.batch_code?.message} required>
-                <Input id="batch" {...register("batch_code")} invalid={Boolean(errors.batch_code)} disabled />
+              <FormField
+                label="Batch code"
+                htmlFor="batch"
+                error={errors.batch_code?.message}
+                required
+              >
+                <Input
+                  id="batch"
+                  {...register("batch_code")}
+                  invalid={Boolean(errors.batch_code)}
+                  disabled
+                />
               </FormField>
               <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Target quantity" htmlFor="target" error={errors.target_quantity?.message} required>
-                  <Input id="target" type="number" min={1} {...register("target_quantity")} invalid={Boolean(errors.target_quantity)} disabled />
+                <FormField label="Assignment target" htmlFor="target">
+                  <Input
+                    id="target"
+                    type="number"
+                    value={selectedAssignment?.unit_target ?? ""}
+                    disabled
+                    readOnly
+                  />
                 </FormField>
-                <FormField label="Units completed" htmlFor="units" error={errors.units_completed?.message} required>
-                  <Input id="units" type="number" min={0} {...register("units_completed")} invalid={Boolean(errors.units_completed)} />
+                <FormField
+                  label="Units completed"
+                  htmlFor="units"
+                  error={errors.units_completed?.message}
+                  required
+                >
+                  <Input
+                    id="units"
+                    type="number"
+                    min={1}
+                    {...register("units_completed")}
+                    invalid={Boolean(errors.units_completed)}
+                  />
                 </FormField>
               </div>
-              <FormField label="Hours worked" htmlFor="hours" error={errors.hours_worked?.message}>
-                <Input id="hours" type="number" min={0} max={24} step={0.5} {...register("hours_worked")} invalid={Boolean(errors.hours_worked)} placeholder="Auto-calculated from shift" />
+              <FormField
+                label="Hours worked"
+                htmlFor="hours"
+                error={errors.hours_worked?.message}
+                required
+              >
+                <Input
+                  id="hours"
+                  type="number"
+                  min={0}
+                  max={24}
+                  step={0.5}
+                  {...register("hours_worked")}
+                  invalid={Boolean(errors.hours_worked)}
+                  placeholder="Enter hours worked"
+                />
               </FormField>
               <FormField label="Work date" htmlFor="work-date" error={errors.work_date?.message}>
-                <Input id="work-date" type="date" {...register("work_date")} invalid={Boolean(errors.work_date)} />
+                <Input
+                  id="work-date"
+                  type="date"
+                  min={addDaysDateOnly(today, -3)}
+                  max={today}
+                  {...register("work_date")}
+                  invalid={Boolean(errors.work_date)}
+                />
               </FormField>
               <FormField label="Notes" htmlFor="notes" error={errors.notes?.message}>
-                <Textarea id="notes" rows={3} {...register("notes")} invalid={Boolean(errors.notes)} aria-describedby={formFieldDescribedBy("notes", errors.notes?.message)} placeholder="Optional notes about this output" />
+                <Textarea
+                  id="notes"
+                  rows={3}
+                  {...register("notes")}
+                  invalid={Boolean(errors.notes)}
+                  aria-describedby={formFieldDescribedBy("notes", errors.notes?.message)}
+                  placeholder="Optional notes about this output"
+                />
               </FormField>
             </>
           )}

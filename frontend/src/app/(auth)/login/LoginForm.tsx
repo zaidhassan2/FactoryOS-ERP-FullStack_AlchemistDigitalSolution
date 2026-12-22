@@ -7,13 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  AlertCircle,
-  ArrowLeft,
-  Clock3,
-  FlaskConical,
-  ShieldAlert,
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, Clock3, FlaskConical, ShieldAlert } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ImageSlot } from "@/components/ImageSlot";
 import { Button } from "@/components/ui/Button";
@@ -90,7 +84,10 @@ export function LoginForm({ reason, nextPath }: LoginFormProps) {
           mapped = true;
         }
         if (fieldErrors.password) {
-          setError("password", { type: "server", message: fieldErrors.password });
+          setError("password", {
+            type: "server",
+            message: fieldErrors.password,
+          });
           mapped = true;
         }
         if (!mapped) {
@@ -123,9 +120,7 @@ export function LoginForm({ reason, nextPath }: LoginFormProps) {
       <main className="mx-auto flex w-full max-w-[1120px] flex-1 items-center py-8 sm:py-12">
         <div className="grid w-full items-stretch gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.85fr)]">
           <section className="glass-card min-w-0 rounded-3xl p-6 sm:p-9">
-            <h1 className="text-3xl font-light tracking-[-0.025em] text-[#1A1A1A]">
-              Log in
-            </h1>
+            <h1 className="text-3xl font-light tracking-[-0.025em] text-[#1A1A1A]">Log in</h1>
             <p className="mt-2 text-sm font-light text-[#666157]">
               Use the work account your administrator created for you.
             </p>
@@ -144,7 +139,11 @@ export function LoginForm({ reason, nextPath }: LoginFormProps) {
                 role="alert"
                 className="mt-5 flex items-start gap-2.5 rounded-2xl border border-[#C2331A]/30 bg-[#C2331A]/10 px-4 py-3 text-sm text-[#1A1A1A]"
               >
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#C2331A]" strokeWidth={1.5} aria-hidden="true" />
+                <ShieldAlert
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#C2331A]"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <p>Your role does not have access to that area. Sign in with the right account.</p>
               </div>
             )}
@@ -153,18 +152,17 @@ export function LoginForm({ reason, nextPath }: LoginFormProps) {
                 role="alert"
                 className="mt-5 flex items-start gap-2.5 rounded-2xl border border-[#C2331A]/30 bg-[#C2331A]/10 px-4 py-3 text-sm text-[#C2331A]"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <p>{submitError}</p>
               </div>
             )}
 
             <form className="mt-6 space-y-4" onSubmit={onSubmit} noValidate>
-              <FormField
-                label="Work email"
-                htmlFor="email"
-                error={errors.email?.message}
-                required
-              >
+              <FormField label="Work email" htmlFor="email" error={errors.email?.message} required>
                 <Input
                   id="email"
                   type="email"
@@ -198,7 +196,8 @@ export function LoginForm({ reason, nextPath }: LoginFormProps) {
             </form>
 
             <p className="mt-5 text-xs font-light leading-relaxed text-[#666157]">
-              Accounts are created by your administrator. Need a password reset? Contact your administrator.
+              Accounts are created by your administrator. Need a password reset? Contact your
+              administrator.
             </p>
 
             {IS_MOCK_MODE && (
@@ -235,9 +234,7 @@ export function LoginForm({ reason, nextPath }: LoginFormProps) {
                         </div>
                         <button
                           type="button"
-                          onClick={() =>
-                            fillDemoAccount(account.email, account.password)
-                          }
+                          onClick={() => fillDemoAccount(account.email, account.password)}
                           disabled={login.isPending}
                           className="focus-ring rounded-full border border-[#1A1A1A]/15 bg-white px-2.5 py-1 text-[11px] text-[#1A1A1A] hover:bg-[#F1EDE3] disabled:opacity-50"
                         >
@@ -261,7 +258,8 @@ export function LoginForm({ reason, nextPath }: LoginFormProps) {
               />
             </div>
             <p className="mt-4 px-2 text-xs font-light leading-relaxed text-[#666157]">
-              One shared record for orders, output, quality, and stock — scoped to each role and line.
+              One shared record for orders, output, quality, and stock — scoped to each role and
+              line.
             </p>
           </aside>
         </div>

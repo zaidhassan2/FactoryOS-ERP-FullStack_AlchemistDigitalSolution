@@ -10,7 +10,7 @@ export function Skeleton({ className }: SkeletonProps) {
       aria-hidden="true"
       className={cn(
         "animate-pulse rounded-lg bg-[#1A1A1A]/[0.08] motion-reduce:animate-none",
-        className
+        className,
       )}
     />
   );
@@ -29,7 +29,10 @@ export function TableSkeleton({ rows = 5, columns = 4 }: TableSkeletonProps) {
       className="glass-card overflow-hidden rounded-2xl p-4 sm:p-5"
     >
       <span className="sr-only">Loading records</span>
-      <div className="hidden gap-4 border-b border-[#1A1A1A]/5 pb-3 md:grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      <div
+        className="hidden gap-4 border-b border-[#1A1A1A]/5 pb-3 md:grid"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
         {Array.from({ length: columns }).map((_, index) => (
           <Skeleton key={index} className="h-3 w-16" />
         ))}
@@ -39,7 +42,9 @@ export function TableSkeleton({ rows = 5, columns = 4 }: TableSkeletonProps) {
           <div
             key={rowIndex}
             className="grid grid-cols-2 gap-3 md:gap-4"
-            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+            style={{
+              gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+            }}
           >
             {Array.from({ length: columns }).map((__, colIndex) => (
               <Skeleton

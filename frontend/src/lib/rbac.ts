@@ -84,7 +84,11 @@ export const SIDEBAR_BY_ROLE: Record<RoleKey, SidebarGroup[]> = {
       items: [
         { label: "Dashboard", href: "/supervisor", icon: "dashboard" },
         { label: "Team", href: "/supervisor/team", icon: "team" },
-        { label: "Assignments", href: "/supervisor/assignments", icon: "assignments" },
+        {
+          label: "Assignments",
+          href: "/supervisor/assignments",
+          icon: "assignments",
+        },
         { label: "Reviews", href: "/supervisor/reviews", icon: "reviews" },
         { label: "Requests", href: "/supervisor/requests", icon: "requests" },
         { label: "Orders", href: "/orders", icon: "orders" },
@@ -133,26 +137,29 @@ export const SIDEBAR_BY_ROLE: Record<RoleKey, SidebarGroup[]> = {
       items: [
         { label: "Overview", href: "/admin", icon: "overview" },
         { label: "Users", href: "/admin/users", icon: "users" },
-        { label: "Organization", href: "/admin/organization", icon: "organization" },
+        {
+          label: "Organization",
+          href: "/admin/organization",
+          icon: "organization",
+        },
         { label: "Orders", href: "/orders", icon: "orders" },
         { label: "Audit log", href: "/admin/audit", icon: "audit" },
       ],
     },
     {
-      label: "All areas · Worker",
-      items: [
-        { label: "Worker dashboard", href: "/worker", icon: "worker" },
-        { label: "My tasks", href: "/worker/tasks", icon: "tasks" },
-        { label: "Hours", href: "/worker/hours", icon: "hours" },
-        { label: "Submit output", href: "/worker/output", icon: "output" },
-      ],
-    },
-    {
       label: "All areas · Supervisor",
       items: [
-        { label: "Supervisor dashboard", href: "/supervisor", icon: "supervisor" },
+        {
+          label: "Supervisor dashboard",
+          href: "/supervisor",
+          icon: "supervisor",
+        },
         { label: "Team", href: "/supervisor/team", icon: "team" },
-        { label: "Assignments", href: "/supervisor/assignments", icon: "assignments" },
+        {
+          label: "Assignments",
+          href: "/supervisor/assignments",
+          icon: "assignments",
+        },
         { label: "Reviews", href: "/supervisor/reviews", icon: "reviews" },
         { label: "Requests", href: "/supervisor/requests", icon: "requests" },
       ],
@@ -176,7 +183,11 @@ export const SIDEBAR_BY_ROLE: Record<RoleKey, SidebarGroup[]> = {
     {
       label: "All areas · Department",
       items: [
-        { label: "Department dashboard", href: "/department", icon: "department" },
+        {
+          label: "Department dashboard",
+          href: "/department",
+          icon: "department",
+        },
         { label: "Lines & people", href: "/department/lines", icon: "lines" },
       ],
     },
@@ -297,7 +308,9 @@ const PERMISSIONS: Record<RoleKey, readonly Action[]> = {
     "reports.export",
     "account.change_password",
   ],
-  admin: ALL_ACTIONS,
+  admin: ALL_ACTIONS.filter(
+    (action) => !["work_logs.submit", "worker.tasks.complete", "attendance.clock"].includes(action),
+  ),
 };
 
 export function can(role: RoleKey, action: Action): boolean {
@@ -313,14 +326,9 @@ export function getSidebarGroups(role: RoleKey): SidebarGroup[] {
 }
 
 const APP_ROLES: readonly RoleKey[] = ROLE_KEYS;
-const ORDER_ROLES: readonly RoleKey[] = [
-  "admin",
-  "dept_head",
-  "supervisor",
-  "plant_manager",
-];
+const ORDER_ROLES: readonly RoleKey[] = ["admin", "dept_head", "supervisor", "plant_manager"];
 const SUPERVISOR_ROLES: readonly RoleKey[] = ["supervisor", "admin"];
-const WORKER_ROLES: readonly RoleKey[] = ["worker", "admin"];
+const WORKER_ROLES: readonly RoleKey[] = ["worker"];
 const QC_ROLES: readonly RoleKey[] = ["qc_inspector", "admin"];
 const INVENTORY_ROLES: readonly RoleKey[] = ["inventory_manager", "admin"];
 const DEPARTMENT_ROLES: readonly RoleKey[] = ["dept_head", "admin"];

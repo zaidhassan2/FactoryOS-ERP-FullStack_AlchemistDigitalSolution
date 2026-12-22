@@ -63,16 +63,13 @@ export function Modal({
       className={cn(
         "m-auto w-[calc(100%-2rem)] rounded-3xl border border-white/80 bg-[#F8F5EE] p-0 text-[#1A1A1A] shadow-2xl backdrop:bg-[#1A1A1A]/40 backdrop:backdrop-blur-sm",
         SIZE_CLASSES[size],
-        className
+        className,
       )}
     >
       <div className="flex max-h-[min(90dvh,48rem)] flex-col">
         <div className="flex items-start justify-between gap-4 border-b border-[#1A1A1A]/8 px-5 py-4 sm:px-6">
           <div className="min-w-0">
-            <h2
-              id={titleId}
-              className="text-lg font-normal tracking-[-0.015em] text-[#1A1A1A]"
-            >
+            <h2 id={titleId} className="text-lg font-normal tracking-[-0.015em] text-[#1A1A1A]">
               {title}
             </h2>
             {description && (

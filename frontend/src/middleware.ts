@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { API_URL, IS_MOCK_MODE } from "@/lib/env";
+import { IS_MOCK_MODE } from "@/lib/env";
 import {
   canAccessRoute,
   getHomeRoute,
@@ -19,15 +19,12 @@ interface VerifiedSession {
 }
 
 function isRoleKey(value: unknown): value is RoleKey {
-  return (
-    typeof value === "string" &&
-    (ROLE_KEYS as readonly string[]).includes(value)
-  );
+  return typeof value === "string" && (ROLE_KEYS as readonly string[]).includes(value);
 }
 
 async function getVerifiedSession(
-  request: NextRequest
-): Promise<VerifiedSession | null> {
+  request: NextRequest,
+): Promise<VerifiedSession | "unavailable" | null> {
   if (IS_MOCK_MODE) {
     const token = request.cookies.get(MOCK_SESSION_COOKIE)?.value ?? null;
     const payload = await verifyMockSession(token);
@@ -40,15 +37,22 @@ async function getVerifiedSession(
 
   const sessionCookie = request.cookies.get(REAL_SESSION_COOKIE)?.value;
   if (!sessionCookie) return null;
+
+  const backendUrl = process.env.BACKEND_URL ?? "http://localhost:4000";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3000);
+
   try {
-    const response = await fetch(`${API_URL.replace(/\/$/, "")}/auth/session`, {
+    const response = await fetch(`${backendUrl.replace(/\/$/, "")}/auth/session`, {
       method: "GET",
       headers: {
         cookie: request.headers.get("cookie") ?? "",
         accept: "application/json",
       },
       cache: "no-store",
+      signal: controller.signal,
     });
+    clearTimeout(timeout);
     if (!response.ok) return null;
     const data: unknown = await response.json();
     if (typeof data !== "object" || data === null || !("user" in data)) {
@@ -60,8 +64,12 @@ async function getVerifiedSession(
       role: user.role,
       mustChangePassword: user.must_change_password === true,
     };
-  } catch {
-    return null;
+  } catch (error) {
+    clearTimeout(timeout);
+    if (error instanceof DOMException && error.name === "AbortError") {
+      return "unavailable";
+    }
+    return "unavailable";
   }
 }
 
@@ -78,6 +86,12 @@ export async function middleware(request: NextRequest) {
   }
 
   const session = await getVerifiedSession(request);
+  if (session === "unavailable") {
+    return new NextResponse(
+      "<!DOCTYPE html><html><head><title>Service temporarily unavailable</title></head><body><h1>Service temporarily unavailable</h1><p>Please try again in a few moments.</p></body></html>",
+      { status: 503, headers: { "Content-Type": "text/html" } },
+    );
+  }
   if (!session) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", `${pathname}${search}`);
@@ -100,7 +114,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|models/|.*\\..*).*)",
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|models/|.*\\..*).*)"],
 };

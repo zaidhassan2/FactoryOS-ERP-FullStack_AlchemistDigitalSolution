@@ -32,9 +32,7 @@ export function StatCard({
   return (
     <article className={cn("glass-card rounded-2xl p-5", className)}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#666157]">
-          {label}
-        </p>
+        <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#666157]">{label}</p>
         {Icon && (
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/70 text-[#1A1A1A]">
             <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />

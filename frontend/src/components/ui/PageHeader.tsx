@@ -13,15 +13,9 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
         <h1 className="text-2xl font-light tracking-[-0.025em] text-[#1A1A1A] sm:text-3xl">
           {title}
         </h1>
-        <p className="mt-1.5 max-w-2xl text-sm font-light text-[#666157]">
-          {description}
-        </p>
+        <p className="mt-1.5 max-w-2xl text-sm font-light text-[#666157]">{description}</p>
       </div>
-      {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {actions}
-        </div>
-      )}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

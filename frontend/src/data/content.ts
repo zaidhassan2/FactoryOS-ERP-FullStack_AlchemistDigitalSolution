@@ -112,38 +112,32 @@ export const WORKFLOW_STEPS: WorkflowStep[] = [
   {
     step: 2,
     title: "Tasks and materials",
-    description:
-      "The line supervisor assigns tasks to workers and requests raw materials.",
+    description: "The line supervisor assigns tasks to workers and requests raw materials.",
   },
   {
     step: 3,
     title: "Work logged",
-    description:
-      "Workers log hours and units completed, then mark the task done.",
+    description: "Workers log hours and units completed, then mark the task done.",
   },
   {
     step: 4,
     title: "Supervisor review",
-    description:
-      "The supervisor approves the hours and count, or rejects them with a reason.",
+    description: "The supervisor approves the hours and count, or rejects them with a reason.",
   },
   {
     step: 5,
     title: "Quality check",
-    description:
-      "The QC inspector records passed and defective units.",
+    description: "The QC inspector records passed and defective units.",
   },
   {
     step: 6,
     title: "Stock received",
-    description:
-      "The inventory manager receives passed units into finished goods.",
+    description: "The inventory manager receives passed units into finished goods.",
   },
   {
     step: 7,
     title: "Overview updated",
-    description:
-      "The plant manager and CEO see the new totals in Today's Factory Overview.",
+    description: "The plant manager and CEO see the new totals in Today's Factory Overview.",
   },
 ];
 
@@ -151,43 +145,37 @@ export const FEATURE_ITEMS: FeatureItem[] = [
   {
     id: "rbac",
     title: "Role-based access",
-    description:
-      "Every request is checked on the server. Unauthorized calls return 403.",
+    description: "Every request is checked on the server. Unauthorized calls return 403.",
     icon: "shield",
   },
   {
     id: "tracking",
     title: "Production tracking",
-    description:
-      "Orders, tasks, hours and output in one place, by line and department.",
+    description: "Orders, tasks, hours and output in one place, by line and department.",
     icon: "activity",
   },
   {
     id: "qc",
     title: "Quality control",
-    description:
-      "Passed, rework and rejected units, with a reason for every defect.",
+    description: "Passed, rework and rejected units, with a reason for every defect.",
     icon: "check-circle",
   },
   {
     id: "inventory",
     title: "Inventory",
-    description:
-      "Raw materials, finished goods, low-stock alerts and dispatch logs.",
+    description: "Raw materials, finished goods, low-stock alerts and dispatch logs.",
     icon: "boxes",
   },
   {
     id: "reports",
     title: "Reports",
-    description:
-      "Daily, weekly and monthly reports, exportable as CSV or PDF.",
+    description: "Daily, weekly and monthly reports, exportable as CSV or PDF.",
     icon: "file-text",
   },
   {
     id: "audit",
     title: "Audit log",
-    description:
-      "Who created, approved, rejected, edited or deleted a record, and when.",
+    description: "Who created, approved, rejected, edited or deleted a record, and when.",
     icon: "history",
   },
 ];

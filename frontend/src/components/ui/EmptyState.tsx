@@ -22,7 +22,7 @@ export function EmptyState({
       className={cn(
         "mx-auto flex max-w-md flex-col items-center px-4 text-center",
         compact ? "py-6" : "py-10",
-        className
+        className,
       )}
     >
       <ImageSlot
@@ -31,13 +31,9 @@ export function EmptyState({
         className={cn("rounded-2xl", compact ? "w-20" : "w-24 sm:w-28")}
         sizes="112px"
       />
-      <h3 className="mt-4 text-base font-normal tracking-[-0.01em] text-[#1A1A1A]">
-        {title}
-      </h3>
+      <h3 className="mt-4 text-base font-normal tracking-[-0.01em] text-[#1A1A1A]">{title}</h3>
       {description && (
-        <p className="mt-1.5 text-sm font-light leading-relaxed text-[#666157]">
-          {description}
-        </p>
+        <p className="mt-1.5 text-sm font-light leading-relaxed text-[#666157]">{description}</p>
       )}
       {action && <div className="mt-5">{action}</div>}
     </div>

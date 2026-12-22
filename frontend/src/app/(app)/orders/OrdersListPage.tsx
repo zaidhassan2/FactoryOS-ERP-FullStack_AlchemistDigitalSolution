@@ -11,32 +11,20 @@ import { ORDER_STATUS_LABELS } from "@/lib/status";
 import { can } from "@/lib/rbac";
 import { formatDateOnly } from "@/lib/utils";
 import type { OrderSortField } from "@/services/orders";
-import type {
-  OrderStatus,
-  ProductionOrderWithRelations,
-  RoleKey,
-} from "@/types/domain";
+import type { OrderStatus, ProductionOrderWithRelations, RoleKey } from "@/types/domain";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { Input, FormField, formFieldDescribedBy } from "@/components/ui/FormField";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { DateRangeFilter } from "@/components/ui/DateRangeFilter";
 import { FilterBar } from "@/components/ui/FilterBar";
-import {
-  DataTable,
-  type DataTableColumn,
-  type TableSort,
-} from "@/components/ui/DataTable";
+import { DataTable, type DataTableColumn, type TableSort } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ImageSlot } from "@/components/ImageSlot";
 
 const PAGE_SIZE = 10;
-const SORT_FIELDS: readonly OrderSortField[] = [
-  "created_at",
-  "due_date",
-  "batch_code",
-  "status",
-];
+const SORT_FIELDS: readonly OrderSortField[] = ["created_at", "due_date", "batch_code", "status"];
 
 interface FiltersState {
   search: string;
@@ -103,9 +91,12 @@ const ORDER_COLUMNS: DataTableColumn<ProductionOrderWithRelations>[] = [
     key: "product",
     header: "Product",
     render: (order) => (
-      <div className="min-w-0">
-        <p className="font-light text-[#1A1A1A]">{order.sku.name}</p>
-        <p className="mt-0.5 text-xs text-[#666157]">{order.sku.code}</p>
+      <div className="flex min-w-0 items-center gap-3">
+        <ImageSlot id="sku-thumbnail" aspect="1/1" className="h-10 w-10 rounded-lg" />
+        <div className="min-w-0">
+          <p className="font-light text-[#1A1A1A]">{order.sku.name}</p>
+          <p className="mt-0.5 text-xs text-[#666157]">{order.sku.code}</p>
+        </div>
       </div>
     ),
   },
@@ -122,9 +113,7 @@ const ORDER_COLUMNS: DataTableColumn<ProductionOrderWithRelations>[] = [
   {
     key: "supervisor",
     header: "Supervisor",
-    render: (order) => (
-      <span className="font-light text-[#1A1A1A]">{order.supervisor_name}</span>
-    ),
+    render: (order) => <span className="font-light text-[#1A1A1A]">{order.supervisor_name}</span>,
   },
   {
     key: "due_date",
@@ -140,17 +129,12 @@ const ORDER_COLUMNS: DataTableColumn<ProductionOrderWithRelations>[] = [
     key: "quantity",
     header: "Progress",
     render: (order) => {
-      const percent = progressPercent(
-        order.completed_quantity,
-        order.target_quantity
-      );
+      const percent = progressPercent(order.completed_quantity, order.target_quantity);
       return (
         <div className="min-w-[7.5rem]">
           <p className="whitespace-nowrap text-sm tabular-nums font-light text-[#1A1A1A]">
             {order.completed_quantity} / {order.target_quantity}
-            <span className="ml-1 text-xs text-[#666157]">
-              {order.sku.unit}
-            </span>
+            <span className="ml-1 text-xs text-[#666157]">{order.sku.unit}</span>
           </p>
           <div
             className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#1A1A1A]/10"
@@ -160,10 +144,7 @@ const ORDER_COLUMNS: DataTableColumn<ProductionOrderWithRelations>[] = [
             aria-valuemax={100}
             aria-valuenow={percent}
           >
-            <div
-              className="h-full rounded-full bg-[#3F7D58]"
-              style={{ width: `${percent}%` }}
-            />
+            <div className="h-full rounded-full bg-[#3F7D58]" style={{ width: `${percent}%` }} />
           </div>
         </div>
       );
@@ -174,10 +155,7 @@ const ORDER_COLUMNS: DataTableColumn<ProductionOrderWithRelations>[] = [
     header: "Status",
     sortable: true,
     render: (order) => (
-      <StatusBadge
-        status={order.status}
-        label={ORDER_STATUS_LABELS[order.status]}
-      />
+      <StatusBadge status={order.status} label={ORDER_STATUS_LABELS[order.status]} />
     ),
   },
   {
@@ -235,9 +213,7 @@ export function OrdersListPage() {
     });
   }
 
-  const invalidDateRange = Boolean(
-    filters.from && filters.to && filters.from > filters.to
-  );
+  const invalidDateRange = Boolean(filters.from && filters.to && filters.from > filters.to);
   const activeDateRange = invalidDateRange
     ? { from: undefined, to: undefined }
     : { from: filters.from || undefined, to: filters.to || undefined };
@@ -247,19 +223,14 @@ export function OrdersListPage() {
     page_size: PAGE_SIZE,
     search: debouncedSearch.trim() || undefined,
     status: filters.status || undefined,
-    department_id:
-      showDepartmentFilter && filters.departmentId
-        ? filters.departmentId
-        : undefined,
+    department_id: showDepartmentFilter && filters.departmentId ? filters.departmentId : undefined,
     date_from: activeDateRange.from,
     date_to: activeDateRange.to,
-    date_field:
-      activeDateRange.from || activeDateRange.to
-        ? ("due_date" as const)
+    date_field: activeDateRange.from || activeDateRange.to ? ("due_date" as const) : undefined,
+    sort:
+      sort && (SORT_FIELDS as readonly string[]).includes(sort.key)
+        ? (sort.key as OrderSortField)
         : undefined,
-    sort: sort && (SORT_FIELDS as readonly string[]).includes(sort.key)
-      ? (sort.key as OrderSortField)
-      : undefined,
     order: sort?.order,
   };
 
@@ -329,9 +300,7 @@ export function OrdersListPage() {
             label="Status"
             options={STATUS_OPTIONS}
             value={filters.status}
-            onChange={(event) =>
-              updateFilters({ status: event.target.value as OrderStatus | "" })
-            }
+            onChange={(event) => updateFilters({ status: event.target.value as OrderStatus | "" })}
             containerClassName="w-full sm:w-44"
           />
           {showDepartmentFilter && (
@@ -340,9 +309,7 @@ export function OrdersListPage() {
               label="Department"
               options={departmentOptions}
               value={filters.departmentId}
-              onChange={(event) =>
-                updateFilters({ departmentId: event.target.value })
-              }
+              onChange={(event) => updateFilters({ departmentId: event.target.value })}
               containerClassName="w-full sm:w-48"
               disabled={departmentsQuery.isLoading}
               placeholder={undefined}
@@ -353,9 +320,7 @@ export function OrdersListPage() {
             idPrefix="orders-due"
             from={filters.from}
             to={filters.to}
-            onChange={(value) =>
-              updateFilters({ from: value.from, to: value.to })
-            }
+            onChange={(value) => updateFilters({ from: value.from, to: value.to })}
             className="w-full sm:w-auto"
           />
         </FilterBar>
@@ -373,9 +338,7 @@ export function OrdersListPage() {
           onSortChange={handleSortChange}
           caption="Production orders"
           emptyTitle={
-            hasActiveFilters
-              ? "No orders match your filters"
-              : "No production orders yet"
+            hasActiveFilters ? "No orders match your filters" : "No production orders yet"
           }
           emptyDescription={
             hasActiveFilters

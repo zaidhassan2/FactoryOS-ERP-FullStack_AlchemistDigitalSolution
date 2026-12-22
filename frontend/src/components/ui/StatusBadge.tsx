@@ -46,7 +46,10 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
 };
 
 export function StatusBadge({ status, label, className }: StatusBadgeProps) {
-  const key = status.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const key = status
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
   const meta = STATUS_META[key] ?? {
     tone: "grey" as const,
     label: status.replace(/_/g, " "),
@@ -56,7 +59,7 @@ export function StatusBadge({ status, label, className }: StatusBadgeProps) {
       className={cn(
         "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium leading-none",
         TONE_CLASSES[meta.tone],
-        className
+        className,
       )}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" aria-hidden="true" />

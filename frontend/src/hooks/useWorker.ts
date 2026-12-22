@@ -13,7 +13,9 @@ import type {
 import { orderKeys } from "@/hooks/useOrders";
 import { supervisorKeys } from "@/hooks/useSupervisor";
 
-interface QueryOptions { enabled?: boolean }
+interface QueryOptions {
+  enabled?: boolean;
+}
 
 export const workerKeys = {
   all: ["worker"] as const,
@@ -55,7 +57,7 @@ export function useMyAttendance(params: AttendanceListQuery = {}) {
 
 function useWorkerMutation<TData, TVariables>(
   mutationFn: (variables: TVariables) => Promise<TData>,
-  invalidate: () => readonly (readonly unknown[])[]
+  invalidate: () => readonly (readonly unknown[])[],
 ) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -71,34 +73,34 @@ function useWorkerMutation<TData, TVariables>(
 export function useCompleteTask() {
   return useWorkerMutation(
     (id: string) => workerService.completeTask(id),
-    () => [workerKeys.all, supervisorKeys.all]
+    () => [workerKeys.all, supervisorKeys.all],
   );
 }
 
 export function useCreateWorkLog() {
   return useWorkerMutation(
     (payload: CreateWorkLogRequest) => workerService.createWorkLog(payload),
-    () => [workerKeys.all, orderKeys.all, supervisorKeys.all]
+    () => [workerKeys.all, orderKeys.all, supervisorKeys.all],
   );
 }
 
 export function useClockIn() {
   return useWorkerMutation(
     () => workerService.clockIn(),
-    () => [workerKeys.all]
+    () => [workerKeys.all],
   );
 }
 
 export function useClockOut() {
   return useWorkerMutation(
     (payload: ClockOutRequest) => workerService.clockOut(payload),
-    () => [workerKeys.all]
+    () => [workerKeys.all],
   );
 }
 
 export function useManualAttendance() {
   return useWorkerMutation(
     (payload: ManualAttendanceRequest) => workerService.manualAttendance(payload),
-    () => [workerKeys.all]
+    () => [workerKeys.all],
   );
 }

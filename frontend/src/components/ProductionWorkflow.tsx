@@ -33,10 +33,7 @@ export function ProductionWorkflow() {
 
           {WORKFLOW_STEPS.map((item, idx) => (
             <li key={item.step} className="relative">
-              <Reveal
-                delay={idx * 45}
-                className="flex gap-5 lg:flex-col lg:gap-4"
-              >
+              <Reveal delay={idx * 45} className="flex gap-5 lg:flex-col lg:gap-4">
                 <span className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#1A1A1A]/20 bg-[#ECE7DC] text-xs font-normal tabular-nums text-[#1A1A1A]">
                   {item.step}
                 </span>

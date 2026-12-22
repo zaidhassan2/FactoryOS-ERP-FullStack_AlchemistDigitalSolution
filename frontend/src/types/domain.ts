@@ -20,28 +20,15 @@ export type WorkLogStatus = "submitted" | "approved" | "rejected";
 export type QcResult = "passed" | "hold_for_rework" | "rejected";
 
 export type DefectReason =
-  | "dimensional"
-  | "surface_finish"
-  | "assembly"
-  | "material"
-  | "packaging"
-  | "other";
+  "dimensional" | "surface_finish" | "assembly" | "material" | "packaging" | "other";
 
 export type InventoryItemType = "raw_material" | "finished_good";
 
 export type StockMovementType = "in" | "out";
 
-export type StockReferenceType =
-  | "material_request"
-  | "receiving"
-  | "dispatch"
-  | "adjustment";
+export type StockReferenceType = "material_request" | "receiving" | "dispatch" | "adjustment";
 
-export type MaterialRequestStatus =
-  | "requested"
-  | "approved"
-  | "issued"
-  | "rejected";
+export type MaterialRequestStatus = "requested" | "approved" | "issued" | "rejected";
 
 export type LineIssueType = "downtime" | "material_shortage";
 
@@ -346,6 +333,7 @@ export interface LineIssueWithRelations extends LineIssue {
 export interface QcInspectionWithRelations extends QcInspection {
   inspector_name: string;
   sku_name: string;
+  is_latest: boolean;
 }
 
 export interface StockMovementWithRelations extends StockMovement {

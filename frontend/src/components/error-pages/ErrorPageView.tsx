@@ -10,13 +10,7 @@ interface ErrorPageViewProps {
   actions: ReactNode;
 }
 
-export function ErrorPageView({
-  slotId,
-  code,
-  title,
-  description,
-  actions,
-}: ErrorPageViewProps) {
+export function ErrorPageView({ slotId, code, title, description, actions }: ErrorPageViewProps) {
   return (
     <section className="glass-card mx-auto grid w-full max-w-4xl items-center gap-6 rounded-3xl p-5 sm:p-8 md:grid-cols-2 md:gap-10">
       <ImageSlot

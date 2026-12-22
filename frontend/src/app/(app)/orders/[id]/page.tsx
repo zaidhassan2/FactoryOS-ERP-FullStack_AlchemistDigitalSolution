@@ -10,9 +10,7 @@ interface OrderDetailRouteProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function OrderDetailRoute({
-  params,
-}: OrderDetailRouteProps) {
+export default async function OrderDetailRoute({ params }: OrderDetailRouteProps) {
   const { id } = await params;
   return <OrderDetailView orderId={id} />;
 }

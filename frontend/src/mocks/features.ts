@@ -1,10 +1,6 @@
-import type {
-  MockDatabase,
-  MockHandlerRequest,
-  MockHandlerResponse,
-} from "@/mocks/types";
+import type { MockDatabase, MockHandlerRequest, MockHandlerResponse } from "@/mocks/types";
 import { saveMockDatabase } from "@/mocks/store";
-import { isValidDateOnly, todayDateOnly } from "@/lib/dates";
+import { addDaysDateOnly, isValidDateOnly, todayDateOnly } from "@/lib/dates";
 import {
   clockOutPayloadSchema,
   createAssignmentPayloadSchema,
@@ -96,48 +92,20 @@ export interface FeatureRequestContext {
   user: User;
 }
 
-const ORDER_VIEW_ROLES: readonly RoleKey[] = [
-  "admin",
-  "dept_head",
-  "supervisor",
-  "plant_manager",
-];
+const ORDER_VIEW_ROLES: readonly RoleKey[] = ["admin", "dept_head", "supervisor", "plant_manager"];
 const ORDER_CREATE_ROLES: readonly RoleKey[] = ["admin", "dept_head"];
 const ORDER_STATUS_ROLES: readonly RoleKey[] = ["admin", "dept_head"];
-const USER_LIST_ROLES: readonly RoleKey[] = [
-  "admin",
-  "dept_head",
-  "supervisor",
-  "plant_manager",
-];
-const ORDER_STATUSES: readonly OrderStatus[] = [
-  "pending",
-  "in_progress",
-  "completed",
-  "cancelled",
-];
-const WORK_LOG_STATUSES: readonly WorkLogStatus[] = [
-  "submitted",
-  "approved",
-  "rejected",
-];
+const USER_LIST_ROLES: readonly RoleKey[] = ["admin", "dept_head", "supervisor", "plant_manager"];
+const ORDER_STATUSES: readonly OrderStatus[] = ["pending", "in_progress", "completed", "cancelled"];
+const WORK_LOG_STATUSES: readonly WorkLogStatus[] = ["submitted", "approved", "rejected"];
 const MATERIAL_REQUEST_STATUSES: readonly MaterialRequestStatus[] = [
   "requested",
   "approved",
   "issued",
   "rejected",
 ];
-const QC_RESULTS: readonly QcResult[] = [
-  "passed",
-  "hold_for_rework",
-  "rejected",
-];
-const ORDER_SORT_FIELDS = [
-  "created_at",
-  "due_date",
-  "batch_code",
-  "status",
-] as const;
+const QC_RESULTS: readonly QcResult[] = ["passed", "hold_for_rework", "rejected"];
+const ORDER_SORT_FIELDS = ["created_at", "due_date", "batch_code", "status"] as const;
 type OrderSortField = (typeof ORDER_SORT_FIELDS)[number];
 const ORDER_DATE_FIELDS = ["created_at", "due_date"] as const;
 type OrderDateField = (typeof ORDER_DATE_FIELDS)[number];
@@ -166,7 +134,7 @@ function fail(
   status: number,
   code: string,
   message: string,
-  fieldErrors?: Record<string, string>
+  fieldErrors?: Record<string, string>,
 ): MockHandlerResponse {
   return {
     status,
@@ -182,13 +150,13 @@ function fail(
 
 function validationFail(
   fieldErrors: Record<string, string>,
-  message = "Check the highlighted fields."
+  message = "Check the highlighted fields.",
 ): MockHandlerResponse {
   return fail(422, "VALIDATION_ERROR", message, fieldErrors);
 }
 
 function zonedFieldErrors(
-  issues: Array<{ path: PropertyKey[]; message: string }>
+  issues: Array<{ path: PropertyKey[]; message: string }>,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const issue of issues) {
@@ -198,10 +166,7 @@ function zonedFieldErrors(
   return errors;
 }
 
-function queryValue(
-  request: MockHandlerRequest,
-  key: string
-): string | undefined {
+function queryValue(request: MockHandlerRequest, key: string): string | undefined {
   const raw = request.query?.[key];
   if (raw === undefined || raw === null) return undefined;
   const value = String(raw).trim();
@@ -210,27 +175,20 @@ function queryValue(
 
 function parsePagination(
   request: MockHandlerRequest,
-  defaultPageSize = 20
+  defaultPageSize = 20,
 ): { page: number; pageSize: number } {
   const rawPage = queryValue(request, "page");
   const rawPageSize = queryValue(request, "page_size");
   const parsedPage = rawPage ? Number(rawPage) : 1;
   const parsedPageSize = rawPageSize ? Number(rawPageSize) : defaultPageSize;
-  const page =
-    Number.isInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+  const page = Number.isInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
   let pageSize =
-    Number.isInteger(parsedPageSize) && parsedPageSize >= 1
-      ? parsedPageSize
-      : defaultPageSize;
+    Number.isInteger(parsedPageSize) && parsedPageSize >= 1 ? parsedPageSize : defaultPageSize;
   if (pageSize > 100) pageSize = 100;
   return { page, pageSize };
 }
 
-function paginate<T>(
-  items: T[],
-  page: number,
-  pageSize: number
-): Paginated<T> {
+function paginate<T>(items: T[], page: number, pageSize: number): Paginated<T> {
   const total = items.length;
   const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize);
   const start = (page - 1) * pageSize;
@@ -279,7 +237,7 @@ function toUserWithRelations(db: MockDatabase, user: User): UserWithRelations {
 
 function toDepartmentWithRelations(
   db: MockDatabase,
-  department: Department
+  department: Department,
 ): DepartmentWithRelations {
   const head = department.head_user_id
     ? db.users.find((item) => item.id === department.head_user_id)
@@ -287,24 +245,17 @@ function toDepartmentWithRelations(
   return {
     ...department,
     head_user: toPublicUserSummary(head),
-    line_count: db.production_lines.filter(
-      (line) => line.department_id === department.id
-    ).length,
+    line_count: db.production_lines.filter((line) => line.department_id === department.id).length,
     active_order_count: db.production_orders.filter(
       (order) =>
         order.department_id === department.id &&
-        (order.status === "pending" || order.status === "in_progress")
+        (order.status === "pending" || order.status === "in_progress"),
     ).length,
   };
 }
 
-function toLineWithRelations(
-  db: MockDatabase,
-  line: ProductionLine
-): ProductionLineWithRelations {
-  const department = db.departments.find(
-    (item) => item.id === line.department_id
-  );
+function toLineWithRelations(db: MockDatabase, line: ProductionLine): ProductionLineWithRelations {
+  const department = db.departments.find((item) => item.id === line.department_id);
   const supervisor = line.supervisor_id
     ? db.users.find((item) => item.id === line.supervisor_id)
     : undefined;
@@ -313,54 +264,55 @@ function toLineWithRelations(
     department_name: department?.name ?? "Unassigned",
     supervisor_name: supervisor?.full_name ?? null,
     worker_count: db.users.filter(
-      (user) =>
-        user.line_id === line.id && user.role === "worker" && user.is_active
+      (user) => user.line_id === line.id && user.role === "worker" && user.is_active,
     ).length,
   };
 }
 
-function toSkuWithRelations(
-  db: MockDatabase,
-  sku: ProductSku
-): ProductSkuWithRelations {
-  const department = db.departments.find(
-    (item) => item.id === sku.department_id
-  );
+function toSkuWithRelations(db: MockDatabase, sku: ProductSku): ProductSkuWithRelations {
+  const department = db.departments.find((item) => item.id === sku.department_id);
   return {
     ...sku,
     department_name: department?.name ?? "Unassigned",
   };
 }
 
+function getLatestInspectionForLog(db: MockDatabase, workLogId: string): QcInspection | undefined {
+  return db.qc_inspections
+    .filter((inspection) => inspection.work_log_id === workLogId)
+    .sort((a, b) => b.inspected_at.localeCompare(a.inspected_at))[0];
+}
+
+function getLatestInspections(db: MockDatabase): QcInspection[] {
+  const latestByLog = new Map<string, QcInspection>();
+  for (const inspection of db.qc_inspections) {
+    const current = latestByLog.get(inspection.work_log_id);
+    if (!current || inspection.inspected_at > current.inspected_at) {
+      latestByLog.set(inspection.work_log_id, inspection);
+    }
+  }
+  return Array.from(latestByLog.values());
+}
+
 function computeCompletedQuantity(db: MockDatabase, orderId: string): number {
-  const logs = db.work_and_output_logs.filter(
-    (log) => log.production_order_id === orderId
-  );
-  const inspections = db.qc_inspections.filter(
-    (inspection) => inspection.production_order_id === orderId
-  );
+  const logs = db.work_and_output_logs.filter((log) => log.production_order_id === orderId);
   const inspectedLogIds = new Set<string>();
   let completed = 0;
 
   for (const log of logs) {
     if (log.status !== "approved") continue;
     inspectedLogIds.add(log.id);
-    const inspection = inspections
-      .slice()
-      .reverse()
-      .find((item) => item.work_log_id === log.id);
-    if (inspection) {
-      if (inspection.result === "passed") completed += inspection.passed_units;
+    const latestInspection = getLatestInspectionForLog(db, log.id);
+    if (latestInspection) {
+      if (latestInspection.result === "passed") completed += latestInspection.passed_units;
     } else {
       completed += log.units_completed;
     }
   }
 
-  for (const inspection of inspections) {
-    if (
-      inspection.result === "passed" &&
-      !inspectedLogIds.has(inspection.work_log_id)
-    ) {
+  for (const inspection of getLatestInspections(db)) {
+    if (inspection.production_order_id !== orderId) continue;
+    if (inspection.result === "passed" && !inspectedLogIds.has(inspection.work_log_id)) {
       completed += inspection.passed_units;
     }
   }
@@ -370,12 +322,10 @@ function computeCompletedQuantity(db: MockDatabase, orderId: string): number {
 
 function toOrderWithRelations(
   db: MockDatabase,
-  order: ProductionOrder
+  order: ProductionOrder,
 ): ProductionOrderWithRelations {
   const sku = db.products_skus.find((item) => item.id === order.sku_id);
-  const department = db.departments.find(
-    (item) => item.id === order.department_id
-  );
+  const department = db.departments.find((item) => item.id === order.department_id);
   const line = db.production_lines.find((item) => item.id === order.line_id);
   const supervisor = db.users.find((item) => item.id === order.supervisor_id);
   const creator = db.users.find((item) => item.id === order.created_by);
@@ -401,18 +351,13 @@ function toOrderWithRelations(
   };
 }
 
-function toWorkLogWithRelations(
-  db: MockDatabase,
-  log: WorkAndOutputLog
-): WorkLogWithRelations {
+function toWorkLogWithRelations(db: MockDatabase, log: WorkAndOutputLog): WorkLogWithRelations {
   const worker = db.users.find((item) => item.id === log.worker_id);
   const reviewer = log.reviewed_by
     ? db.users.find((item) => item.id === log.reviewed_by)
     : undefined;
   const sku = db.products_skus.find((item) => item.id === log.sku_id);
-  const order = db.production_orders.find(
-    (item) => item.id === log.production_order_id
-  );
+  const order = db.production_orders.find((item) => item.id === log.production_order_id);
   return {
     ...log,
     worker_name: worker?.full_name ?? "Unknown worker",
@@ -424,7 +369,7 @@ function toWorkLogWithRelations(
 
 function toAssignmentWithRelations(
   db: MockDatabase,
-  assignment: ProductionAssignment
+  assignment: ProductionAssignment,
 ): ProductionAssignmentWithRelations {
   const worker = db.users.find((item) => item.id === assignment.worker_id);
   const order = db.production_orders.find((item) => item.id === assignment.production_order_id);
@@ -441,11 +386,13 @@ function toAssignmentWithRelations(
 
 function toLineIssueWithRelations(
   db: MockDatabase,
-  issue: MockDatabase["line_issues"][number]
+  issue: MockDatabase["line_issues"][number],
 ): LineIssueWithRelations {
   const line = db.production_lines.find((item) => item.id === issue.line_id);
   const reporter = db.users.find((item) => item.id === issue.reported_by);
-  const resolver = issue.resolved_by ? db.users.find((item) => item.id === issue.resolved_by) : undefined;
+  const resolver = issue.resolved_by
+    ? db.users.find((item) => item.id === issue.resolved_by)
+    : undefined;
   return {
     ...issue,
     line_name: line?.name ?? "Unassigned line",
@@ -456,29 +403,27 @@ function toLineIssueWithRelations(
 
 function toQcInspectionWithRelations(
   db: MockDatabase,
-  inspection: QcInspection
+  inspection: QcInspection,
 ): QcInspectionWithRelations {
-  const inspector = db.users.find(
-    (item) => item.id === inspection.inspector_id
-  );
+  const inspector = db.users.find((item) => item.id === inspection.inspector_id);
   const sku = db.products_skus.find((item) => item.id === inspection.sku_id);
+  const latest = getLatestInspectionForLog(db, inspection.work_log_id);
   return {
     ...inspection,
     inspector_name: inspector?.full_name ?? "Unknown inspector",
     sku_name: sku?.name ?? "Unknown SKU",
+    is_latest: latest?.id === inspection.id,
   };
 }
 
 function toStockMovementWithRelations(
   db: MockDatabase,
-  movement: StockMovement
+  movement: StockMovement,
 ): StockMovementWithRelations {
   const item = db.inventory_items.find(
-    (inventoryItem) => inventoryItem.id === movement.inventory_item_id
+    (inventoryItem) => inventoryItem.id === movement.inventory_item_id,
   );
-  const recorder = db.users.find(
-    (user) => user.id === movement.recorded_by
-  );
+  const recorder = db.users.find((user) => user.id === movement.recorded_by);
   return {
     ...movement,
     item_name: item?.name ?? "Unknown item",
@@ -489,14 +434,14 @@ function toStockMovementWithRelations(
 
 function mapMaterialRequest(
   db: MockDatabase,
-  request: MockDatabase["material_requests"][number]
+  request: MockDatabase["material_requests"][number],
 ): MaterialRequestWithRelations {
   const item = db.inventory_items.find(
-    (inventoryItem) => inventoryItem.id === request.inventory_item_id
+    (inventoryItem) => inventoryItem.id === request.inventory_item_id,
   );
   const requester = db.users.find((user) => user.id === request.requested_by);
   const order = db.production_orders.find(
-    (productionOrder) => productionOrder.id === request.production_order_id
+    (productionOrder) => productionOrder.id === request.production_order_id,
   );
   return {
     ...request,
@@ -515,8 +460,7 @@ function canAccessOrder(user: User, order: ProductionOrder): boolean {
   }
   if (user.role === "supervisor") {
     return (
-      order.supervisor_id === user.id ||
-      (user.line_id !== null && order.line_id === user.line_id)
+      order.supervisor_id === user.id || (user.line_id !== null && order.line_id === user.line_id)
     );
   }
   return false;
@@ -527,45 +471,37 @@ function scopeOrders(db: MockDatabase, user: User): ProductionOrder[] {
     return [...db.production_orders];
   }
   if (user.role === "dept_head") {
-    return db.production_orders.filter(
-      (order) => order.department_id === user.department_id
-    );
+    return db.production_orders.filter((order) => order.department_id === user.department_id);
   }
   if (user.role === "supervisor") {
     return db.production_orders.filter(
       (order) =>
         order.supervisor_id === user.id ||
-        (user.line_id !== null && order.line_id === user.line_id)
+        (user.line_id !== null && order.line_id === user.line_id),
     );
   }
   if (user.role === "worker") {
     const activeOrderIds = new Set(
       db.production_assignments
         .filter(
-          (assignment) =>
-            assignment.worker_id === user.id &&
-            assignment.status === "assigned"
+          (assignment) => assignment.worker_id === user.id && assignment.status === "assigned",
         )
-        .map((assignment) => assignment.production_order_id)
+        .map((assignment) => assignment.production_order_id),
     );
-    return db.production_orders.filter((order) =>
-      activeOrderIds.has(order.id)
-    );
+    return db.production_orders.filter((order) => activeOrderIds.has(order.id));
   }
   return [];
 }
 
-function buildStatusHistory(
-  db: MockDatabase,
-  order: ProductionOrder
-): OrderStatusHistoryEntry[] {
+function buildStatusHistory(db: MockDatabase, order: ProductionOrder): OrderStatusHistoryEntry[] {
   const relevantLogs = db.audit_logs
     .filter(
       (log) =>
         log.target_id === order.id &&
         (log.action === "order.created" ||
+          log.action === "order.started" ||
           log.action === "order.completed" ||
-          log.action === "order.cancelled")
+          log.action === "order.cancelled"),
     )
     .slice()
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -579,6 +515,13 @@ function buildStatusHistory(
         by_name: log.actor_name,
         note: null,
       });
+    } else if (log.action === "order.started") {
+      history.push({
+        status: "in_progress",
+        at: log.created_at,
+        by_name: log.actor_name,
+        note: null,
+      });
     } else if (log.action === "order.completed") {
       history.push({
         status: "completed",
@@ -587,8 +530,7 @@ function buildStatusHistory(
         note: null,
       });
     } else if (log.action === "order.cancelled") {
-      const reason =
-        typeof log.details.reason === "string" ? log.details.reason : null;
+      const reason = typeof log.details.reason === "string" ? log.details.reason : null;
       history.push({
         status: "cancelled",
         at: log.created_at,
@@ -608,10 +550,21 @@ function buildStatusHistory(
     });
   }
 
-  if (
-    order.status === "completed" &&
-    !history.some((entry) => entry.status === "completed")
-  ) {
+  const firstAssignment = db.production_assignments
+    .filter((assignment) => assignment.production_order_id === order.id)
+    .sort((a, b) => a.assigned_at.localeCompare(b.assigned_at))[0];
+
+  if (firstAssignment && !history.some((entry) => entry.status === "in_progress")) {
+    const actor = db.users.find((user) => user.id === firstAssignment.assigned_by);
+    history.push({
+      status: "in_progress",
+      at: firstAssignment.assigned_at,
+      by_name: actor?.full_name ?? "System",
+      note: null,
+    });
+  }
+
+  if (order.status === "completed" && !history.some((entry) => entry.status === "completed")) {
     const actor = db.users.find((user) => user.id === order.supervisor_id);
     history.push({
       status: "completed",
@@ -621,10 +574,7 @@ function buildStatusHistory(
     });
   }
 
-  if (
-    order.status === "cancelled" &&
-    !history.some((entry) => entry.status === "cancelled")
-  ) {
+  if (order.status === "cancelled" && !history.some((entry) => entry.status === "cancelled")) {
     history.push({
       status: "cancelled",
       at: order.updated_at,
@@ -671,15 +621,11 @@ function nextOrderNumber(db: MockDatabase): string {
   return `${prefix}${String(highest + 1).padStart(4, "0")}`;
 }
 
-function sortByCreatedAtDesc<T extends { created_at: string; id?: string }>(
-  items: T[]
-): T[] {
-  return items
-    .slice()
-    .sort((a, b) => {
-      const cmp = b.created_at.localeCompare(a.created_at);
-      return cmp !== 0 ? cmp : (a.id ?? "").localeCompare(b.id ?? "");
-    });
+function sortByCreatedAtDesc<T extends { created_at: string; id?: string }>(items: T[]): T[] {
+  return items.slice().sort((a, b) => {
+    const cmp = b.created_at.localeCompare(a.created_at);
+    return cmp !== 0 ? cmp : (a.id ?? "").localeCompare(b.id ?? "");
+  });
 }
 
 function sortBySubmittedAtDesc(items: WorkAndOutputLog[]): WorkAndOutputLog[] {
@@ -691,11 +637,9 @@ function sortBySubmittedAtDesc(items: WorkAndOutputLog[]): WorkAndOutputLog[] {
 
 function getOrderForDetail(
   context: FeatureRequestContext,
-  orderId: string
+  orderId: string,
 ): { order: ProductionOrder } | { response: MockHandlerResponse } {
-  const order = context.db.production_orders.find(
-    (item) => item.id === orderId
-  );
+  const order = context.db.production_orders.find((item) => item.id === orderId);
   if (!order) {
     return {
       response: fail(404, "NOT_FOUND", "Production order not found."),
@@ -703,28 +647,18 @@ function getOrderForDetail(
   }
   if (!ORDER_VIEW_ROLES.includes(context.user.role)) {
     return {
-      response: fail(
-        403,
-        "FORBIDDEN",
-        "You do not have access to this production order."
-      ),
+      response: fail(403, "FORBIDDEN", "You do not have access to this production order."),
     };
   }
   if (!canAccessOrder(context.user, order)) {
     return {
-      response: fail(
-        403,
-        "FORBIDDEN",
-        "You do not have access to this production order."
-      ),
+      response: fail(403, "FORBIDDEN", "You do not have access to this production order."),
     };
   }
   return { order };
 }
 
-function validateOrderListQuery(
-  request: MockHandlerRequest
-):
+function validateOrderListQuery(request: MockHandlerRequest):
   | {
       filters: {
         status?: OrderStatus;
@@ -769,7 +703,13 @@ function validateOrderListQuery(
   if (dateTo && !isValidDateOnly(dateTo)) {
     fieldErrors.date_to = "Enter a valid end date.";
   }
-  if (dateFrom && dateTo && isValidDateOnly(dateFrom) && isValidDateOnly(dateTo) && dateFrom > dateTo) {
+  if (
+    dateFrom &&
+    dateTo &&
+    isValidDateOnly(dateFrom) &&
+    isValidDateOnly(dateTo) &&
+    dateFrom > dateTo
+  ) {
     fieldErrors.date_to = "End date must be on or after the start date.";
   }
 
@@ -815,24 +755,15 @@ function validateOrderListQuery(
 
 function handleListOrders(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
-  if (
-    !ORDER_VIEW_ROLES.includes(user.role) &&
-    user.role !== "worker"
-  ) {
-    return fail(
-      403,
-      "FORBIDDEN",
-      "You do not have access to production orders."
-    );
+  if (!ORDER_VIEW_ROLES.includes(user.role) && user.role !== "worker") {
+    return fail(403, "FORBIDDEN", "You do not have access to production orders.");
   }
   const validation = validateOrderListQuery(request);
   if ("response" in validation) return validation.response;
   const { filters } = validation;
   const { page, pageSize } = parsePagination(request, 20);
 
-  let rows = scopeOrders(db, user).map((order) =>
-    toOrderWithRelations(db, order)
-  );
+  let rows = scopeOrders(db, user).map((order) => toOrderWithRelations(db, order));
 
   if (filters.status) {
     rows = rows.filter((order) => order.status === filters.status);
@@ -844,9 +775,7 @@ function handleListOrders(context: FeatureRequestContext): MockHandlerResponse {
     rows = rows.filter((order) => order.line_id === filters.lineId);
   }
   if (filters.batch) {
-    rows = rows.filter((order) =>
-      includesInsensitive(order.batch_code, filters.batch ?? "")
-    );
+    rows = rows.filter((order) => includesInsensitive(order.batch_code, filters.batch ?? ""));
   }
   if (filters.search) {
     const search = filters.search;
@@ -858,15 +787,13 @@ function handleListOrders(context: FeatureRequestContext): MockHandlerResponse {
         includesInsensitive(order.sku.code, search) ||
         includesInsensitive(order.department_name, search) ||
         includesInsensitive(order.line_name, search) ||
-        includesInsensitive(order.supervisor_name, search)
+        includesInsensitive(order.supervisor_name, search),
     );
   }
   if (filters.dateFrom || filters.dateTo) {
     rows = rows.filter((order) => {
       const comparable =
-        filters.dateField === "due_date"
-          ? order.due_date
-          : order.created_at.slice(0, 10);
+        filters.dateField === "due_date" ? order.due_date : order.created_at.slice(0, 10);
       if (filters.dateFrom && comparable < filters.dateFrom) return false;
       if (filters.dateTo && comparable > filters.dateTo) return false;
       return true;
@@ -877,8 +804,7 @@ function handleListOrders(context: FeatureRequestContext): MockHandlerResponse {
   rows.sort((a, b) => {
     let comparison = 0;
     if (filters.sort === "status") {
-      comparison =
-        ORDER_STATUS_RANK[a.status] - ORDER_STATUS_RANK[b.status];
+      comparison = ORDER_STATUS_RANK[a.status] - ORDER_STATUS_RANK[b.status];
     } else if (filters.sort === "due_date") {
       comparison = a.due_date.localeCompare(b.due_date);
     } else if (filters.sort === "batch_code") {
@@ -896,11 +822,7 @@ function handleListOrders(context: FeatureRequestContext): MockHandlerResponse {
 function handleBatchPreview(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
   if (!ORDER_CREATE_ROLES.includes(user.role)) {
-    return fail(
-      403,
-      "FORBIDDEN",
-      "Only admins and department heads can preview batch codes."
-    );
+    return fail(403, "FORBIDDEN", "Only admins and department heads can preview batch codes.");
   }
   const departmentId = queryValue(request, "department_id");
   if (!departmentId) {
@@ -913,11 +835,7 @@ function handleBatchPreview(context: FeatureRequestContext): MockHandlerResponse
     return validationFail({ department_id: "Choose a valid department." });
   }
   if (user.role === "dept_head" && department.id !== user.department_id) {
-    return fail(
-      403,
-      "FORBIDDEN",
-      "You can only create orders for your own department."
-    );
+    return fail(403, "FORBIDDEN", "You can only create orders for your own department.");
   }
   const response: BatchPreviewResponse = {
     batch_code: nextBatchCode(db, department),
@@ -928,11 +846,7 @@ function handleBatchPreview(context: FeatureRequestContext): MockHandlerResponse
 function handleCreateOrder(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
   if (!ORDER_CREATE_ROLES.includes(user.role)) {
-    return fail(
-      403,
-      "FORBIDDEN",
-      "Only admins and department heads can create production orders."
-    );
+    return fail(403, "FORBIDDEN", "Only admins and department heads can create production orders.");
   }
   const parsed = createOrderPayloadSchema.safeParse(request.body);
   if (!parsed.success) {
@@ -941,17 +855,11 @@ function handleCreateOrder(context: FeatureRequestContext): MockHandlerResponse 
   const payload: CreateOrderRequest = parsed.data;
 
   if (user.role === "dept_head" && payload.department_id !== user.department_id) {
-    return fail(
-      403,
-      "FORBIDDEN",
-      "You can only create orders for your own department."
-    );
+    return fail(403, "FORBIDDEN", "You can only create orders for your own department.");
   }
 
   const fieldErrors: Record<string, string> = {};
-  const department = db.departments.find(
-    (item) => item.id === payload.department_id
-  );
+  const department = db.departments.find((item) => item.id === payload.department_id);
   if (!department) {
     fieldErrors.department_id = "Choose a valid department.";
   }
@@ -961,26 +869,17 @@ function handleCreateOrder(context: FeatureRequestContext): MockHandlerResponse 
   } else if (!department || sku.department_id !== department.id) {
     fieldErrors.sku_id = "Choose a SKU from the selected department.";
   }
-  const line = db.production_lines.find(
-    (item) => item.id === payload.line_id
-  );
+  const line = db.production_lines.find((item) => item.id === payload.line_id);
   if (!line || !line.is_active) {
     fieldErrors.line_id = "Choose an active production line.";
   } else if (!department || line.department_id !== department.id) {
     fieldErrors.line_id = "Choose a production line from the selected department.";
   }
-  const supervisor = db.users.find(
-    (item) => item.id === payload.supervisor_id
-  );
-  if (
-    !supervisor ||
-    supervisor.role !== "supervisor" ||
-    !supervisor.is_active
-  ) {
+  const supervisor = db.users.find((item) => item.id === payload.supervisor_id);
+  if (!supervisor || supervisor.role !== "supervisor" || !supervisor.is_active) {
     fieldErrors.supervisor_id = "Choose an active supervisor.";
   } else if (!department || supervisor.department_id !== department.id) {
-    fieldErrors.supervisor_id =
-      "Choose a supervisor from the selected department.";
+    fieldErrors.supervisor_id = "Choose a supervisor from the selected department.";
   }
   if (payload.due_date < todayDateOnly()) {
     fieldErrors.due_date = "Due date cannot be in the past.";
@@ -1031,10 +930,7 @@ function handleCreateOrder(context: FeatureRequestContext): MockHandlerResponse 
   return ok(toOrderWithRelations(db, order), 201);
 }
 
-function handleOrderDetail(
-  context: FeatureRequestContext,
-  orderId: string
-): MockHandlerResponse {
+function handleOrderDetail(context: FeatureRequestContext, orderId: string): MockHandlerResponse {
   const result = getOrderForDetail(context, orderId);
   if ("response" in result) return result.response;
   const detail: ProductionOrderDetail = {
@@ -1046,33 +942,21 @@ function handleOrderDetail(
 
 function handleUpdateOrderStatus(
   context: FeatureRequestContext,
-  orderId: string
+  orderId: string,
 ): MockHandlerResponse {
   const { request, db, user } = context;
   if (!ORDER_STATUS_ROLES.includes(user.role)) {
-    return fail(
-      403,
-      "FORBIDDEN",
-      "Only admins and department heads can update order status."
-    );
+    return fail(403, "FORBIDDEN", "Only admins and department heads can update order status.");
   }
   const order = db.production_orders.find((item) => item.id === orderId);
   if (!order) {
     return fail(404, "NOT_FOUND", "Production order not found.");
   }
   if (user.role === "dept_head" && order.department_id !== user.department_id) {
-    return fail(
-      403,
-      "FORBIDDEN",
-      "You can only update orders for your own department."
-    );
+    return fail(403, "FORBIDDEN", "You can only update orders for your own department.");
   }
   if (order.status === "completed" || order.status === "cancelled") {
-    return fail(
-      409,
-      "CONFLICT",
-      `This order is already ${order.status} and cannot be changed.`
-    );
+    return fail(409, "CONFLICT", `This order is already ${order.status} and cannot be changed.`);
   }
 
   const parsed = orderStatusPayloadSchema.safeParse(request.body);
@@ -1086,31 +970,29 @@ function handleUpdateOrderStatus(
   let auditAction: string;
 
   if (payload === "complete") {
-    const orderLogs = db.work_and_output_logs.filter(
-      (log) => log.production_order_id === order.id
-    );
+    const orderLogs = db.work_and_output_logs.filter((log) => log.production_order_id === order.id);
     const pendingLogs = orderLogs.filter((log) => log.status === "submitted");
     if (pendingLogs.length > 0) {
       return fail(
         409,
         "CONFLICT",
-        "Resolve pending work log reviews before completing this order."
+        "Resolve pending work log reviews before completing this order.",
       );
     }
     const hasApprovedOutput = orderLogs.some(
-      (log) => log.status === "approved" && log.units_completed > 0
+      (log) => log.status === "approved" && log.units_completed > 0,
     );
-    const hasPassedQc = db.qc_inspections.some(
+    const hasPassedQc = getLatestInspections(db).some(
       (inspection) =>
         inspection.production_order_id === order.id &&
         inspection.result === "passed" &&
-        inspection.passed_units > 0
+        inspection.passed_units > 0,
     );
     if (!hasApprovedOutput && !hasPassedQc) {
       return fail(
         409,
         "CONFLICT",
-        "At least one approved or QC-passed output is required before completing this order."
+        "At least one approved or QC-passed output is required before completing this order.",
       );
     }
     order.status = "completed";
@@ -1156,7 +1038,7 @@ function handleUpdateOrderStatus(
 function handleNestedList(
   context: FeatureRequestContext,
   orderId: string,
-  resource: "work-logs" | "material-requests" | "qc-inspections" | "stock-movements"
+  resource: "work-logs" | "material-requests" | "qc-inspections" | "stock-movements",
 ): MockHandlerResponse {
   const { request, db } = context;
   const result = getOrderForDetail(context, orderId);
@@ -1166,57 +1048,38 @@ function handleNestedList(
 
   if (resource === "work-logs") {
     const statusRaw = queryValue(request, "status");
-    if (
-      statusRaw &&
-      !(WORK_LOG_STATUSES as readonly string[]).includes(statusRaw)
-    ) {
+    if (statusRaw && !(WORK_LOG_STATUSES as readonly string[]).includes(statusRaw)) {
       return validationFail({ status: "Choose a valid work log status." });
     }
-    let logs = db.work_and_output_logs.filter(
-      (log) => log.production_order_id === order.id
-    );
+    let logs = db.work_and_output_logs.filter((log) => log.production_order_id === order.id);
     if (statusRaw) {
       logs = logs.filter((log) => log.status === statusRaw);
     }
-    const items = sortBySubmittedAtDesc(logs).map((log) =>
-      toWorkLogWithRelations(db, log)
-    );
+    const items = sortBySubmittedAtDesc(logs).map((log) => toWorkLogWithRelations(db, log));
     return ok(paginate(items, page, pageSize));
   }
 
   if (resource === "material-requests") {
     const statusRaw = queryValue(request, "status");
-    if (
-      statusRaw &&
-      !(MATERIAL_REQUEST_STATUSES as readonly string[]).includes(statusRaw)
-    ) {
+    if (statusRaw && !(MATERIAL_REQUEST_STATUSES as readonly string[]).includes(statusRaw)) {
       return validationFail({
         status: "Choose a valid material request status.",
       });
     }
-    let requests = db.material_requests.filter(
-      (item) => item.production_order_id === order.id
-    );
+    let requests = db.material_requests.filter((item) => item.production_order_id === order.id);
     if (statusRaw) {
       requests = requests.filter((item) => item.status === statusRaw);
     }
-    const items = sortByCreatedAtDesc(requests).map((item) =>
-      mapMaterialRequest(db, item)
-    );
+    const items = sortByCreatedAtDesc(requests).map((item) => mapMaterialRequest(db, item));
     return ok(paginate(items, page, pageSize));
   }
 
   if (resource === "qc-inspections") {
     const resultRaw = queryValue(request, "result");
-    if (
-      resultRaw &&
-      !(QC_RESULTS as readonly string[]).includes(resultRaw)
-    ) {
+    if (resultRaw && !(QC_RESULTS as readonly string[]).includes(resultRaw)) {
       return validationFail({ result: "Choose a valid QC result." });
     }
-    let inspections = db.qc_inspections.filter(
-      (item) => item.production_order_id === order.id
-    );
+    let inspections = db.qc_inspections.filter((item) => item.production_order_id === order.id);
     if (resultRaw) {
       inspections = inspections.filter((item) => item.result === resultRaw);
     }
@@ -1230,7 +1093,7 @@ function handleNestedList(
   const materialRequestIds = new Set(
     db.material_requests
       .filter((item) => item.production_order_id === order.id)
-      .map((item) => item.id)
+      .map((item) => item.id),
   );
   const movements = db.stock_movements.filter((movement) => {
     if (movement.reference_type === "adjustment") return false;
@@ -1242,7 +1105,7 @@ function handleNestedList(
     );
   });
   const items = sortByCreatedAtDesc(movements).map((movement) =>
-    toStockMovementWithRelations(db, movement)
+    toStockMovementWithRelations(db, movement),
   );
   return ok(paginate(items, page, pageSize));
 }
@@ -1252,37 +1115,71 @@ function supervisorLine(context: FeatureRequestContext): ProductionLine | null {
   return context.db.production_lines.find((line) => line.id === context.user.line_id) ?? null;
 }
 
-function scopedLine(context: FeatureRequestContext, requestedLineId?: string): ProductionLine | null {
+function scopedLine(
+  context: FeatureRequestContext,
+  requestedLineId?: string,
+): ProductionLine | null {
   const line = requestedLineId
     ? context.db.production_lines.find((item) => item.id === requestedLineId)
     : supervisorLine(context);
   if (!line) return null;
-  if (context.user.role === "supervisor" && line.id !== context.user.line_id) return null;
-  if (context.user.role === "dept_head" && line.department_id !== context.user.department_id) return null;
-  if (context.user.role === "plant_manager" && requestedLineId) return line;
-  if (context.user.role === "plant_manager" && !requestedLineId) return null;
+  if (context.user.role === "supervisor") {
+    return line.id === context.user.line_id ? line : null;
+  }
+  if (context.user.role === "dept_head") {
+    return line.department_id === context.user.department_id ? line : null;
+  }
+  if (context.user.role === "plant_manager") return requestedLineId ? line : null;
   if (context.user.role === "admin") return line;
   return null;
 }
 
 function scopedOrdersForLine(context: FeatureRequestContext, lineId: string) {
-  return context.db.production_orders.filter((order) => order.line_id === lineId && order.status !== "cancelled");
+  return context.db.production_orders.filter(
+    (order) => order.line_id === lineId && order.status !== "cancelled",
+  );
 }
 
 function handleLineSummary(context: FeatureRequestContext, lineId: string): MockHandlerResponse {
   const line = scopedLine(context, lineId);
   if (!line) return fail(403, "FORBIDDEN", "You do not have access to this line summary.");
   const date = queryValue(context.request, "date") ?? todayDateOnly();
-  const workers = context.db.users.filter((user) => user.role === "worker" && user.line_id === line.id && user.is_active);
-  const workersOnShift = workers.filter((worker) => worker.shift === context.user.shift || context.user.role !== "supervisor").length;
-  const orders = scopedOrdersForLine(context, line.id).filter((order) => order.status === "pending" || order.status === "in_progress");
-  const logs = context.db.work_and_output_logs.filter((log) => log.line_id === line.id && log.work_date === date);
+  const workers = context.db.users.filter(
+    (user) => user.role === "worker" && user.line_id === line.id && user.is_active,
+  );
+  const workersOnShift = workers.filter(
+    (worker) => worker.shift === context.user.shift || context.user.role !== "supervisor",
+  ).length;
+  const orders = scopedOrdersForLine(context, line.id).filter(
+    (order) => order.status === "pending" || order.status === "in_progress",
+  );
+  const logs = context.db.work_and_output_logs.filter(
+    (log) => log.line_id === line.id && log.work_date === date,
+  );
   const target = orders.reduce((sum, order) => sum + order.target_quantity, 0);
-  const actual = orders.reduce((sum, order) => sum + computeCompletedQuantity(context.db, order.id), 0);
-  const pendingReviews = context.db.work_and_output_logs.filter((log) => log.line_id === line.id && log.status === "submitted").length;
-  const openIssues = context.db.line_issues.filter((issue) => issue.line_id === line.id && issue.status === "open").length;
-  const preview = logs.filter((log) => log.status === "submitted").sort((a, b) => b.submitted_at.localeCompare(a.submitted_at)).slice(0, 5).map((log) => toWorkLogWithRelations(context.db, log));
-  const response: LineSummaryResponse = { workers_on_shift: workersOnShift, orders_in_progress: orders.filter((order) => order.status === "in_progress").length, pending_reviews: pendingReviews, open_issues: openIssues, target_vs_actual: { target, actual }, review_queue_preview: preview };
+  const actual = orders.reduce(
+    (sum, order) => sum + computeCompletedQuantity(context.db, order.id),
+    0,
+  );
+  const pendingReviews = context.db.work_and_output_logs.filter(
+    (log) => log.line_id === line.id && log.status === "submitted",
+  ).length;
+  const openIssues = context.db.line_issues.filter(
+    (issue) => issue.line_id === line.id && issue.status === "open",
+  ).length;
+  const preview = logs
+    .filter((log) => log.status === "submitted")
+    .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))
+    .slice(0, 5)
+    .map((log) => toWorkLogWithRelations(context.db, log));
+  const response: LineSummaryResponse = {
+    workers_on_shift: workersOnShift,
+    orders_in_progress: orders.filter((order) => order.status === "in_progress").length,
+    pending_reviews: pendingReviews,
+    open_issues: openIssues,
+    target_vs_actual: { target, actual },
+    review_queue_preview: preview,
+  };
   return ok(response);
 }
 
@@ -1291,89 +1188,223 @@ function handleLineTeam(context: FeatureRequestContext, lineId: string): MockHan
   if (!line) return fail(403, "FORBIDDEN", "You do not have access to this line team.");
   const date = queryValue(context.request, "date") ?? todayDateOnly();
   const shift = queryValue(context.request, "shift");
-  let users = context.db.users.filter((user) => user.line_id === line.id && user.is_active && user.role !== "supervisor");
+  let users = context.db.users.filter(
+    (user) => user.line_id === line.id && user.is_active && user.role !== "supervisor",
+  );
   if (shift) users = users.filter((user) => user.shift === shift);
-  const items = users.map((user) => {
-    const attendance = context.db.attendance_records.find((record) => record.user_id === user.id && record.work_date === date);
-    return { user_id: user.id, full_name: user.full_name, role: user.role, shift: user.shift, line_id: user.line_id, line_name: line.name, attendance_status: (attendance?.clock_out ? "present" : attendance?.clock_in ? "clocked_in" : "absent") as "present" | "clocked_in" | "absent" | "leave", clock_in: attendance?.clock_in ?? null, clock_out: attendance?.clock_out ?? null };
-  }).sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const items = users
+    .map((user) => {
+      const attendance = context.db.attendance_records.find(
+        (record) => record.user_id === user.id && record.work_date === date,
+      );
+      return {
+        user_id: user.id,
+        full_name: user.full_name,
+        role: user.role,
+        shift: user.shift,
+        line_id: user.line_id,
+        line_name: line.name,
+        attendance_status: (attendance?.clock_out
+          ? "present"
+          : attendance?.clock_in
+            ? "clocked_in"
+            : "absent") as "present" | "clocked_in" | "absent" | "leave",
+        clock_in: attendance?.clock_in ?? null,
+        clock_out: attendance?.clock_out ?? null,
+      };
+    })
+    .sort((a, b) => a.full_name.localeCompare(b.full_name));
   const response: LineTeamResponse = { items };
   return ok(response);
 }
 
 function handleAssignments(context: FeatureRequestContext): MockHandlerResponse {
-  if (!["supervisor", "admin", "dept_head", "plant_manager"].includes(context.user.role)) return fail(403, "FORBIDDEN", "You do not have access to assignments.");
+  if (!["supervisor", "admin", "dept_head", "plant_manager"].includes(context.user.role))
+    return fail(403, "FORBIDDEN", "You do not have access to assignments.");
   const { page, pageSize } = parsePagination(context.request, 20);
   let rows = context.db.production_assignments;
-  if (context.user.role === "supervisor") rows = rows.filter((row) => row.line_id === context.user.line_id);
-  if (context.user.role === "dept_head") rows = rows.filter((row) => context.db.production_orders.some((order) => order.id === row.production_order_id && order.department_id === context.user.department_id));
+  if (context.user.role === "supervisor")
+    rows = rows.filter((row) => row.line_id === context.user.line_id);
+  if (context.user.role === "dept_head")
+    rows = rows.filter((row) =>
+      context.db.production_orders.some(
+        (order) =>
+          order.id === row.production_order_id &&
+          order.department_id === context.user.department_id,
+      ),
+    );
   const status = queryValue(context.request, "status");
   const workerId = queryValue(context.request, "worker_id");
   const orderId = queryValue(context.request, "production_order_id");
   if (status) rows = rows.filter((row) => row.status === status);
   if (workerId) rows = rows.filter((row) => row.worker_id === workerId);
   if (orderId) rows = rows.filter((row) => row.production_order_id === orderId);
-  const items = rows.slice().sort((a, b) => b.assigned_at.localeCompare(a.assigned_at)).map((row) => toAssignmentWithRelations(context.db, row));
+  const items = rows
+    .slice()
+    .sort((a, b) => b.assigned_at.localeCompare(a.assigned_at))
+    .map((row) => toAssignmentWithRelations(context.db, row));
   return ok(paginate(items, page, pageSize));
 }
 
 function handleCreateAssignment(context: FeatureRequestContext): MockHandlerResponse {
-  if (context.user.role !== "supervisor" && context.user.role !== "admin") return fail(403, "FORBIDDEN", "Only supervisors and admins can assign work.");
+  if (context.user.role !== "supervisor" && context.user.role !== "admin")
+    return fail(403, "FORBIDDEN", "Only supervisors and admins can assign work.");
   const parsed = createAssignmentPayloadSchema.safeParse(context.request.body);
   if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
   const payload: CreateAssignmentRequest = parsed.data;
-  const order = context.db.production_orders.find((item) => item.id === payload.production_order_id);
+  const order = context.db.production_orders.find(
+    (item) => item.id === payload.production_order_id,
+  );
   const worker = context.db.users.find((item) => item.id === payload.worker_id);
-  if (!order || (order.status === "completed" || order.status === "cancelled")) return validationFail({ production_order_id: "Choose an active production order." });
-  if (context.user.role === "supervisor" && order.line_id !== context.user.line_id) return fail(403, "FORBIDDEN", "You can only assign work on your line.");
-  if (!worker || worker.role !== "worker" || !worker.is_active || worker.line_id !== order.line_id) return validationFail({ worker_id: "Choose an active worker on this line." });
-  const remaining = Math.max(0, order.target_quantity - computeCompletedQuantity(context.db, order.id));
-  const assigned = context.db.production_assignments.filter((item) => item.production_order_id === order.id && item.status === "assigned").reduce((sum, item) => sum + item.unit_target, 0);
-  if (payload.unit_target > remaining - assigned) return fail(409, "CONFLICT", "Unit target exceeds the remaining order quantity.");
+  if (!order || order.status === "completed" || order.status === "cancelled")
+    return validationFail({
+      production_order_id: "Choose an active production order.",
+    });
+  if (context.user.role === "supervisor" && order.line_id !== context.user.line_id)
+    return fail(403, "FORBIDDEN", "You can only assign work on your line.");
+  if (!worker || worker.role !== "worker" || !worker.is_active || worker.line_id !== order.line_id)
+    return validationFail({
+      worker_id: "Choose an active worker on this line.",
+    });
+  const remaining = Math.max(
+    0,
+    order.target_quantity - computeCompletedQuantity(context.db, order.id),
+  );
+  const assigned = context.db.production_assignments
+    .filter((item) => item.production_order_id === order.id && item.status === "assigned")
+    .reduce((sum, item) => sum + item.unit_target, 0);
+  if (payload.unit_target > remaining - assigned)
+    return fail(409, "CONFLICT", "Unit target exceeds the remaining order quantity.");
   const timestamp = new Date().toISOString();
-  const assignment: ProductionAssignment = { id: crypto.randomUUID(), production_order_id: order.id, worker_id: worker.id, line_id: order.line_id, unit_target: payload.unit_target, status: "assigned", assigned_by: context.user.id, assigned_at: timestamp, completed_at: null };
+  const assignment: ProductionAssignment = {
+    id: crypto.randomUUID(),
+    production_order_id: order.id,
+    worker_id: worker.id,
+    line_id: order.line_id,
+    unit_target: payload.unit_target,
+    status: "assigned",
+    assigned_by: context.user.id,
+    assigned_at: timestamp,
+    completed_at: null,
+  };
   context.db.production_assignments.push(assignment);
-  context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "assignment.created", table_name: "production_assignments", target_id: assignment.id, details: { order_number: order.order_number, worker_id: worker.id, unit_target: payload.unit_target }, created_at: timestamp });
+  context.db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: context.user.id,
+    actor_name: context.user.full_name,
+    actor_role: context.user.role,
+    action: "assignment.created",
+    table_name: "production_assignments",
+    target_id: assignment.id,
+    details: {
+      order_number: order.order_number,
+      worker_id: worker.id,
+      unit_target: payload.unit_target,
+    },
+    created_at: timestamp,
+  });
+  if (order.status === "pending") {
+    order.status = "in_progress";
+    order.updated_at = timestamp;
+    context.db.audit_logs.push({
+      id: crypto.randomUUID(),
+      actor_id: context.user.id,
+      actor_name: context.user.full_name,
+      actor_role: context.user.role,
+      action: "order.started",
+      table_name: "production_orders",
+      target_id: order.id,
+      details: { order_number: order.order_number },
+      created_at: timestamp,
+    });
+  }
   saveMockDatabase(context.db);
   return ok(toAssignmentWithRelations(context.db, assignment), 201);
 }
 
 function handleWorkLogs(context: FeatureRequestContext): MockHandlerResponse {
-  if (!["supervisor", "admin", "qc_inspector", "plant_manager", "dept_head"].includes(context.user.role)) return fail(403, "FORBIDDEN", "You do not have access to work logs.");
+  if (
+    !["supervisor", "admin", "qc_inspector", "plant_manager", "dept_head"].includes(
+      context.user.role,
+    )
+  )
+    return fail(403, "FORBIDDEN", "You do not have access to work logs.");
   const { page, pageSize } = parsePagination(context.request, 20);
   const status = queryValue(context.request, "status");
   const workerId = queryValue(context.request, "worker_id");
   const batch = queryValue(context.request, "batch");
   const search = queryValue(context.request, "search");
   let rows = context.db.work_and_output_logs;
-  if (context.user.role === "supervisor") rows = rows.filter((row) => row.line_id === context.user.line_id);
-  if (context.user.role === "dept_head") rows = rows.filter((row) => context.db.production_orders.some((order) => order.id === row.production_order_id && order.department_id === context.user.department_id));
+  if (context.user.role === "supervisor")
+    rows = rows.filter((row) => row.line_id === context.user.line_id);
+  if (context.user.role === "dept_head")
+    rows = rows.filter((row) =>
+      context.db.production_orders.some(
+        (order) =>
+          order.id === row.production_order_id &&
+          order.department_id === context.user.department_id,
+      ),
+    );
   if (status) rows = rows.filter((row) => row.status === status);
   if (workerId) rows = rows.filter((row) => row.worker_id === workerId);
   if (batch) rows = rows.filter((row) => includesInsensitive(row.batch_code, batch));
-  if (search) rows = rows.filter((row) => includesInsensitive(row.batch_code, search) || includesInsensitive(toWorkLogWithRelations(context.db, row).order_number, search) || includesInsensitive(row.worker_id, search));
+  if (search)
+    rows = rows.filter(
+      (row) =>
+        includesInsensitive(row.batch_code, search) ||
+        includesInsensitive(toWorkLogWithRelations(context.db, row).order_number, search) ||
+        includesInsensitive(row.worker_id, search),
+    );
   const items = sortBySubmittedAtDesc(rows).map((row) => toWorkLogWithRelations(context.db, row));
   return ok(paginate(items, page, pageSize));
 }
 
-function handleReviewWorkLog(context: FeatureRequestContext, id: string, approve: boolean): MockHandlerResponse {
-  if (context.user.role !== "supervisor" && context.user.role !== "admin") return fail(403, "FORBIDDEN", "Only supervisors and admins can review work logs.");
+function handleReviewWorkLog(
+  context: FeatureRequestContext,
+  id: string,
+  approve: boolean,
+): MockHandlerResponse {
+  if (context.user.role !== "supervisor" && context.user.role !== "admin")
+    return fail(403, "FORBIDDEN", "Only supervisors and admins can review work logs.");
   const log = context.db.work_and_output_logs.find((item) => item.id === id);
   if (!log) return fail(404, "NOT_FOUND", "Work log not found.");
-  if (context.user.role === "supervisor" && log.line_id !== context.user.line_id) return fail(403, "FORBIDDEN", "You can only review logs on your line.");
-  if (log.status !== "submitted") return fail(409, "CONFLICT", "This work log has already been reviewed.");
-  if (log.worker_id === context.user.id) return fail(403, "FORBIDDEN", "You cannot review your own work log.");
+  if (context.user.role === "supervisor" && log.line_id !== context.user.line_id)
+    return fail(403, "FORBIDDEN", "You can only review logs on your line.");
+  if (log.status !== "submitted")
+    return fail(409, "CONFLICT", "This work log has already been reviewed.");
+  if (log.worker_id === context.user.id)
+    return fail(403, "FORBIDDEN", "You cannot review your own work log.");
   const timestamp = new Date().toISOString();
   if (approve) {
     log.status = "approved";
     log.rejection_reason = null;
-    context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "work_log.approved", table_name: "work_and_output_logs", target_id: log.id, details: { units_completed: log.units_completed }, created_at: timestamp });
+    context.db.audit_logs.push({
+      id: crypto.randomUUID(),
+      actor_id: context.user.id,
+      actor_name: context.user.full_name,
+      actor_role: context.user.role,
+      action: "work_log.approved",
+      table_name: "work_and_output_logs",
+      target_id: log.id,
+      details: { units_completed: log.units_completed },
+      created_at: timestamp,
+    });
   } else {
     const parsed = reviewWorkLogRejectSchema.safeParse(context.request.body);
     if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
     log.status = "rejected";
     log.rejection_reason = parsed.data.reason;
-    context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "work_log.rejected", table_name: "work_and_output_logs", target_id: log.id, details: { reason: parsed.data.reason }, created_at: timestamp });
+    context.db.audit_logs.push({
+      id: crypto.randomUUID(),
+      actor_id: context.user.id,
+      actor_name: context.user.full_name,
+      actor_role: context.user.role,
+      action: "work_log.rejected",
+      table_name: "work_and_output_logs",
+      target_id: log.id,
+      details: { reason: parsed.data.reason },
+      created_at: timestamp,
+    });
   }
   log.reviewed_by = context.user.id;
   log.reviewed_at = timestamp;
@@ -1382,11 +1413,24 @@ function handleReviewWorkLog(context: FeatureRequestContext, id: string, approve
 }
 
 function handleMaterialRequests(context: FeatureRequestContext): MockHandlerResponse {
-  if (!["supervisor", "admin", "dept_head", "plant_manager", "inventory_manager"].includes(context.user.role)) return fail(403, "FORBIDDEN", "You do not have access to material requests.");
+  if (
+    !["supervisor", "admin", "dept_head", "plant_manager", "inventory_manager"].includes(
+      context.user.role,
+    )
+  )
+    return fail(403, "FORBIDDEN", "You do not have access to material requests.");
   const { page, pageSize } = parsePagination(context.request, 20);
   let rows = context.db.material_requests;
-  if (context.user.role === "supervisor") rows = rows.filter((row) => row.line_id === context.user.line_id);
-  if (context.user.role === "dept_head") rows = rows.filter((row) => context.db.production_orders.some((order) => order.id === row.production_order_id && order.department_id === context.user.department_id));
+  if (context.user.role === "supervisor")
+    rows = rows.filter((row) => row.line_id === context.user.line_id);
+  if (context.user.role === "dept_head")
+    rows = rows.filter((row) =>
+      context.db.production_orders.some(
+        (order) =>
+          order.id === row.production_order_id &&
+          order.department_id === context.user.department_id,
+      ),
+    );
   const status = queryValue(context.request, "status");
   if (status) rows = rows.filter((row) => row.status === status);
   const items = sortByCreatedAtDesc(rows).map((row) => mapMaterialRequest(context.db, row));
@@ -1394,29 +1438,73 @@ function handleMaterialRequests(context: FeatureRequestContext): MockHandlerResp
 }
 
 function handleCreateMaterialRequest(context: FeatureRequestContext): MockHandlerResponse {
-  if (context.user.role !== "supervisor" && context.user.role !== "admin") return fail(403, "FORBIDDEN", "Only supervisors and admins can request materials.");
+  if (context.user.role !== "supervisor" && context.user.role !== "admin")
+    return fail(403, "FORBIDDEN", "Only supervisors and admins can request materials.");
   const parsed = createMaterialRequestPayloadSchema.safeParse(context.request.body);
   if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
   const payload: CreateMaterialRequestRequest = parsed.data;
-  const order = context.db.production_orders.find((item) => item.id === payload.production_order_id);
-  const item = context.db.inventory_items.find((inventoryItem) => inventoryItem.id === payload.inventory_item_id);
-  if (!order || order.status === "completed" || order.status === "cancelled") return validationFail({ production_order_id: "Choose an active production order." });
-  if (context.user.role === "supervisor" && order.line_id !== context.user.line_id) return fail(403, "FORBIDDEN", "You can only request materials for your line.");
-  if (!item || item.item_type !== "raw_material") return validationFail({ inventory_item_id: "Choose a raw material item." });
+  const order = context.db.production_orders.find(
+    (item) => item.id === payload.production_order_id,
+  );
+  const item = context.db.inventory_items.find(
+    (inventoryItem) => inventoryItem.id === payload.inventory_item_id,
+  );
+  if (!order || order.status === "completed" || order.status === "cancelled")
+    return validationFail({
+      production_order_id: "Choose an active production order.",
+    });
+  if (context.user.role === "supervisor" && order.line_id !== context.user.line_id)
+    return fail(403, "FORBIDDEN", "You can only request materials for your line.");
+  if (!item || item.item_type !== "raw_material")
+    return validationFail({ inventory_item_id: "Choose a raw material item." });
   const timestamp = new Date().toISOString();
-  const requestRow: MockDatabase["material_requests"][number] = { id: crypto.randomUUID(), production_order_id: order.id, inventory_item_id: item.id, requested_by: context.user.id, line_id: order.line_id, quantity_requested: payload.quantity_requested, quantity_issued: 0, status: "requested", rejection_reason: null, notes: payload.notes ?? null, created_at: timestamp, updated_at: timestamp, decided_by: null };
+  const requestRow: MockDatabase["material_requests"][number] = {
+    id: crypto.randomUUID(),
+    production_order_id: order.id,
+    inventory_item_id: item.id,
+    requested_by: context.user.id,
+    line_id: order.line_id,
+    quantity_requested: payload.quantity_requested,
+    quantity_issued: 0,
+    status: "requested",
+    rejection_reason: null,
+    notes: payload.notes ?? null,
+    created_at: timestamp,
+    updated_at: timestamp,
+    decided_by: null,
+  };
   context.db.material_requests.push(requestRow);
-  context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "material_request.created", table_name: "material_requests", target_id: requestRow.id, details: { order_number: order.order_number, quantity_requested: payload.quantity_requested }, created_at: timestamp });
+  context.db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: context.user.id,
+    actor_name: context.user.full_name,
+    actor_role: context.user.role,
+    action: "material_request.created",
+    table_name: "material_requests",
+    target_id: requestRow.id,
+    details: {
+      order_number: order.order_number,
+      quantity_requested: payload.quantity_requested,
+    },
+    created_at: timestamp,
+  });
   saveMockDatabase(context.db);
   return ok(mapMaterialRequest(context.db, requestRow), 201);
 }
 
 function handleLineIssues(context: FeatureRequestContext): MockHandlerResponse {
-  if (!["supervisor", "admin", "dept_head", "plant_manager"].includes(context.user.role)) return fail(403, "FORBIDDEN", "You do not have access to line issues.");
+  if (!["supervisor", "admin", "dept_head", "plant_manager"].includes(context.user.role))
+    return fail(403, "FORBIDDEN", "You do not have access to line issues.");
   const { page, pageSize } = parsePagination(context.request, 20);
   let rows = context.db.line_issues;
-  if (context.user.role === "supervisor") rows = rows.filter((row) => row.line_id === context.user.line_id);
-  if (context.user.role === "dept_head") rows = rows.filter((row) => context.db.production_lines.some((line) => line.id === row.line_id && line.department_id === context.user.department_id));
+  if (context.user.role === "supervisor")
+    rows = rows.filter((row) => row.line_id === context.user.line_id);
+  if (context.user.role === "dept_head")
+    rows = rows.filter((row) =>
+      context.db.production_lines.some(
+        (line) => line.id === row.line_id && line.department_id === context.user.department_id,
+      ),
+    );
   const status = queryValue(context.request, "status");
   const severity = queryValue(context.request, "severity");
   const issueType = queryValue(context.request, "issue_type");
@@ -1428,17 +1516,46 @@ function handleLineIssues(context: FeatureRequestContext): MockHandlerResponse {
 }
 
 function handleCreateLineIssue(context: FeatureRequestContext): MockHandlerResponse {
-  if (context.user.role !== "supervisor" && context.user.role !== "admin") return fail(403, "FORBIDDEN", "Only supervisors and admins can report line issues.");
+  if (context.user.role !== "supervisor" && context.user.role !== "admin")
+    return fail(403, "FORBIDDEN", "Only supervisors and admins can report line issues.");
   const parsed = createLineIssuePayloadSchema.safeParse(context.request.body);
   if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
   const payload: CreateLineIssueRequest = parsed.data;
   const line = scopedLine(context, payload.line_id ?? context.user.line_id ?? undefined);
   if (!line) return fail(403, "FORBIDDEN", "Choose a line you can access.");
-  if (context.user.role === "supervisor" && line.id !== context.user.line_id) return fail(403, "FORBIDDEN", "You can only report issues on your line.");
+  if (context.user.role === "supervisor" && line.id !== context.user.line_id)
+    return fail(403, "FORBIDDEN", "You can only report issues on your line.");
   const timestamp = new Date().toISOString();
-  const issue: MockDatabase["line_issues"][number] = { id: crypto.randomUUID(), line_id: line.id, production_order_id: payload.production_order_id ?? null, issue_type: payload.issue_type, severity: payload.severity, title: payload.title ?? null, notes: payload.notes, status: "open", escalated: false, escalation_note: null, escalated_at: null, resolution_note: null, reported_by: context.user.id, resolved_by: null, created_at: timestamp, resolved_at: null };
+  const issue: MockDatabase["line_issues"][number] = {
+    id: crypto.randomUUID(),
+    line_id: line.id,
+    production_order_id: payload.production_order_id ?? null,
+    issue_type: payload.issue_type,
+    severity: payload.severity,
+    title: payload.title ?? null,
+    notes: payload.notes,
+    status: "open",
+    escalated: false,
+    escalation_note: null,
+    escalated_at: null,
+    resolution_note: null,
+    reported_by: context.user.id,
+    resolved_by: null,
+    created_at: timestamp,
+    resolved_at: null,
+  };
   context.db.line_issues.push(issue);
-  context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "line_issue.created", table_name: "line_issues", target_id: issue.id, details: { line_id: line.id, severity: issue.severity }, created_at: timestamp });
+  context.db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: context.user.id,
+    actor_name: context.user.full_name,
+    actor_role: context.user.role,
+    action: "line_issue.created",
+    table_name: "line_issues",
+    target_id: issue.id,
+    details: { line_id: line.id, severity: issue.severity },
+    created_at: timestamp,
+  });
   saveMockDatabase(context.db);
   return ok(toLineIssueWithRelations(context.db, issue), 201);
 }
@@ -1446,11 +1563,14 @@ function handleCreateLineIssue(context: FeatureRequestContext): MockHandlerRespo
 function handleResolveLineIssue(context: FeatureRequestContext, id: string): MockHandlerResponse {
   const issue = context.db.line_issues.find((item) => item.id === id);
   if (!issue) return fail(404, "NOT_FOUND", "Line issue not found.");
-  if (!["supervisor", "admin", "dept_head"].includes(context.user.role)) return fail(403, "FORBIDDEN", "You cannot resolve this issue.");
-  if (context.user.role === "supervisor" && issue.line_id !== context.user.line_id) return fail(403, "FORBIDDEN", "You can only resolve issues on your line.");
+  if (!["supervisor", "admin", "dept_head"].includes(context.user.role))
+    return fail(403, "FORBIDDEN", "You cannot resolve this issue.");
+  if (context.user.role === "supervisor" && issue.line_id !== context.user.line_id)
+    return fail(403, "FORBIDDEN", "You can only resolve issues on your line.");
   if (context.user.role === "dept_head") {
     const line = context.db.production_lines.find((item) => item.id === issue.line_id);
-    if (!line || line.department_id !== context.user.department_id) return fail(403, "FORBIDDEN", "You can only resolve issues in your department.");
+    if (!line || line.department_id !== context.user.department_id)
+      return fail(403, "FORBIDDEN", "You can only resolve issues in your department.");
   }
   if (issue.status !== "open") return fail(409, "CONFLICT", "This issue is already resolved.");
   const parsed = resolveLineIssuePayloadSchema.safeParse(context.request.body);
@@ -1460,7 +1580,17 @@ function handleResolveLineIssue(context: FeatureRequestContext, id: string): Moc
   issue.resolution_note = parsed.data.resolution_note;
   issue.resolved_by = context.user.id;
   issue.resolved_at = timestamp;
-  context.db.audit_logs.push({ id: crypto.randomUUID(), actor_id: context.user.id, actor_name: context.user.full_name, actor_role: context.user.role, action: "line_issue.resolved", table_name: "line_issues", target_id: issue.id, details: { resolution_note: parsed.data.resolution_note }, created_at: timestamp });
+  context.db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: context.user.id,
+    actor_name: context.user.full_name,
+    actor_role: context.user.role,
+    action: "line_issue.resolved",
+    table_name: "line_issues",
+    target_id: issue.id,
+    details: { resolution_note: parsed.data.resolution_note },
+    created_at: timestamp,
+  });
   saveMockDatabase(context.db);
   return ok(toLineIssueWithRelations(context.db, issue));
 }
@@ -1469,16 +1599,17 @@ function handleWorkerShift(context: FeatureRequestContext): MockHandlerResponse 
   const { db, user } = context;
   const date = queryValue(context.request, "date") ?? todayDateOnly();
   const attendance = db.attendance_records.find(
-    (record) => record.user_id === user.id && record.work_date === date
+    (record) => record.user_id === user.id && record.work_date === date,
   );
   const line = user.line_id
     ? db.production_lines.find((item) => item.id === user.line_id)
     : undefined;
   const clockIn = attendance?.clock_in ?? null;
   const clockOut = attendance?.clock_out ?? null;
-  const elapsedMinutes = clockIn && !clockOut
-    ? Math.max(0, Math.floor((Date.now() - new Date(clockIn).getTime()) / 60000))
-    : 0;
+  const elapsedMinutes =
+    clockIn && !clockOut
+      ? Math.max(0, Math.floor((Date.now() - new Date(clockIn).getTime()) / 60000))
+      : 0;
   const response: WorkerShiftResponse = {
     work_date: date,
     shift: user.shift,
@@ -1498,16 +1629,30 @@ function handleWorkerTasks(context: FeatureRequestContext): MockHandlerResponse 
   const status = queryValue(request, "status");
   let rows = db.production_assignments.filter((assignment) => assignment.worker_id === user.id);
   if (status) rows = rows.filter((assignment) => assignment.status === status);
-  const items = rows.slice().sort((a, b) => b.assigned_at.localeCompare(a.assigned_at)).map((assignment) => toAssignmentWithRelations(db, assignment));
+  const items = rows
+    .slice()
+    .sort((a, b) => b.assigned_at.localeCompare(a.assigned_at))
+    .map((assignment) => toAssignmentWithRelations(db, assignment));
   return ok(paginate(items, page, pageSize));
 }
 
-function handleCompleteTask(context: FeatureRequestContext, assignmentId: string): MockHandlerResponse {
+function handleCompleteTask(
+  context: FeatureRequestContext,
+  assignmentId: string,
+): MockHandlerResponse {
   const { db, user } = context;
   if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can complete tasks.");
   const assignment = db.production_assignments.find((item) => item.id === assignmentId);
-  if (!assignment || assignment.worker_id !== user.id) return fail(404, "NOT_FOUND", "Assignment not found.");
-  if (assignment.status !== "assigned") return fail(409, "CONFLICT", "This assignment is already completed or cancelled.");
+  if (!assignment || assignment.worker_id !== user.id)
+    return fail(404, "NOT_FOUND", "Assignment not found.");
+  if (assignment.status !== "assigned")
+    return fail(409, "CONFLICT", "This assignment is already completed or cancelled.");
+  const hasSubmission = db.work_and_output_logs.some(
+    (item) =>
+      item.assignment_id === assignment.id &&
+      (item.status === "submitted" || item.status === "approved"),
+  );
+  if (!hasSubmission) return fail(409, "CONFLICT", "Submit your output first.");
   assignment.status = "done";
   assignment.completed_at = new Date().toISOString();
   db.audit_logs.push({
@@ -1518,7 +1663,10 @@ function handleCompleteTask(context: FeatureRequestContext, assignmentId: string
     action: "assignment.completed",
     table_name: "production_assignments",
     target_id: assignment.id,
-    details: { order_id: assignment.production_order_id, unit_target: assignment.unit_target },
+    details: {
+      order_id: assignment.production_order_id,
+      unit_target: assignment.unit_target,
+    },
     created_at: new Date().toISOString(),
   });
   saveMockDatabase(db);
@@ -1527,7 +1675,8 @@ function handleCompleteTask(context: FeatureRequestContext, assignmentId: string
 
 function handleWorkerSubmissions(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
-  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can view their submissions.");
+  if (user.role !== "worker")
+    return fail(403, "FORBIDDEN", "Only workers can view their submissions.");
   const { page, pageSize } = parsePagination(request, 20);
   const status = queryValue(request, "status");
   const dateFrom = queryValue(request, "date_from");
@@ -1538,7 +1687,7 @@ function handleWorkerSubmissions(context: FeatureRequestContext): MockHandlerRes
   if (dateTo) rows = rows.filter((log) => log.work_date <= dateTo);
   const items = sortBySubmittedAtDesc(rows).map((log) => {
     const withRelations = toWorkLogWithRelations(db, log);
-    const inspection = db.qc_inspections.find((item) => item.work_log_id === log.id);
+    const inspection = getLatestInspectionForLog(db, log.id);
     return { ...withRelations, qc_result: inspection?.result ?? null };
   });
   return ok(paginate(items, page, pageSize));
@@ -1551,16 +1700,66 @@ function handleCreateWorkLog(context: FeatureRequestContext): MockHandlerRespons
   if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
   const payload: CreateWorkLogRequest = parsed.data;
   const order = db.production_orders.find((item) => item.id === payload.production_order_id);
-  if (!order || order.status === "completed" || order.status === "cancelled") return validationFail({ production_order_id: "Choose an active production order." });
-  if (order.sku_id !== payload.sku_id) return validationFail({ sku_id: "SKU must match the production order." });
-  if (order.batch_code !== payload.batch_code) return validationFail({ batch_code: "Batch code must match the production order." });
+  if (!order || order.status === "completed" || order.status === "cancelled")
+    return validationFail({
+      production_order_id: "Choose an active production order.",
+    });
+  if (order.sku_id !== payload.sku_id)
+    return validationFail({ sku_id: "SKU must match the production order." });
+  if (order.batch_code !== payload.batch_code)
+    return validationFail({
+      batch_code: "Batch code must match the production order.",
+    });
   const assignment = db.production_assignments.find(
-    (item) => item.production_order_id === order.id && item.worker_id === user.id && item.status === "assigned"
+    (item) =>
+      item.production_order_id === order.id &&
+      item.worker_id === user.id &&
+      item.status === "assigned",
   );
   if (!assignment) return fail(403, "FORBIDDEN", "You are not assigned to this order.");
-  if (payload.units_completed > payload.target_quantity) return validationFail({ units_completed: "Units completed cannot exceed target quantity." });
-  const timestamp = new Date().toISOString();
   const workDate = payload.work_date ?? todayDateOnly();
+  const today = todayDateOnly();
+  const threeDaysAgo = addDaysDateOnly(today, -3);
+  if (workDate > today) return validationFail({ work_date: "Work date cannot be in the future." });
+  if (workDate < threeDaysAgo)
+    return validationFail({
+      work_date: "Work date cannot be more than 3 days ago.",
+    });
+  const existingLog = db.work_and_output_logs.find(
+    (item) =>
+      item.assignment_id === assignment.id &&
+      item.work_date === workDate &&
+      item.status !== "rejected",
+  );
+  if (existingLog)
+    return fail(409, "CONFLICT", "You already have a submission for this assignment on this date.");
+  const cumulativeUnits = db.work_and_output_logs
+    .filter((item) => item.production_order_id === order.id && item.status !== "rejected")
+    .reduce((sum, item) => sum + item.units_completed, 0);
+  if (cumulativeUnits + payload.units_completed > order.target_quantity) {
+    return fail(
+      409,
+      "CONFLICT",
+      `Cumulative units would exceed the order target of ${order.target_quantity}.`,
+    );
+  }
+  const attendance = db.attendance_records.find(
+    (item) => item.user_id === user.id && item.work_date === workDate,
+  );
+  if (attendance && attendance.clock_out) {
+    const clockIn = new Date(attendance.clock_in);
+    const clockOut = new Date(attendance.clock_out);
+    const netHours =
+      (clockOut.getTime() - clockIn.getTime()) / (1000 * 60 * 60) - attendance.break_minutes / 60;
+    if (payload.hours_worked > netHours) {
+      return fail(
+        409,
+        "CONFLICT",
+        `Hours worked cannot exceed net attendance hours (${netHours.toFixed(1)}h).`,
+      );
+    }
+  }
+  const timestamp = new Date().toISOString();
   const log: WorkAndOutputLog = {
     id: crypto.randomUUID(),
     production_order_id: order.id,
@@ -1570,8 +1769,8 @@ function handleCreateWorkLog(context: FeatureRequestContext): MockHandlerRespons
     sku_id: order.sku_id,
     batch_code: order.batch_code,
     work_date: workDate,
-    hours_worked: payload.hours_worked ?? 0,
-    target_quantity: payload.target_quantity,
+    hours_worked: payload.hours_worked,
+    target_quantity: assignment.unit_target,
     units_completed: payload.units_completed,
     notes: payload.notes ?? null,
     status: "submitted",
@@ -1590,7 +1789,11 @@ function handleCreateWorkLog(context: FeatureRequestContext): MockHandlerRespons
     action: "work_log.submitted",
     table_name: "work_and_output_logs",
     target_id: log.id,
-    details: { order_number: order.order_number, batch_code: order.batch_code, units_completed: payload.units_completed },
+    details: {
+      order_number: order.order_number,
+      batch_code: order.batch_code,
+      units_completed: payload.units_completed,
+    },
     created_at: timestamp,
   });
   saveMockDatabase(db);
@@ -1601,8 +1804,10 @@ function handleClockIn(context: FeatureRequestContext): MockHandlerResponse {
   const { db, user } = context;
   if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can clock in.");
   const today = todayDateOnly();
-  const existing = db.attendance_records.find((record) => record.user_id === user.id && record.work_date === today);
-  if (existing && !existing.clock_out) return fail(409, "CONFLICT", "You are already clocked in for today.");
+  const existing = db.attendance_records.find(
+    (record) => record.user_id === user.id && !record.clock_out,
+  );
+  if (existing) return fail(409, "CONFLICT", "You already have an open shift. Clock out first.");
   const timestamp = new Date().toISOString();
   const record: AttendanceRecord = {
     id: crypto.randomUUID(),
@@ -1637,12 +1842,21 @@ function handleClockOut(context: FeatureRequestContext): MockHandlerResponse {
   if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can clock out.");
   const parsed = clockOutPayloadSchema.safeParse(request.body ?? {});
   if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
-  const today = todayDateOnly();
-  const record = db.attendance_records.find((item) => item.user_id === user.id && item.work_date === today && !item.clock_out);
-  if (!record) return fail(409, "CONFLICT", "No open clock-in found for today.");
+  const record = db.attendance_records.find((item) => item.user_id === user.id && !item.clock_out);
+  if (!record) return fail(409, "CONFLICT", "No open clock-in found.");
   const timestamp = new Date().toISOString();
-  record.clock_out = timestamp;
+  const clockInTime = new Date(record.clock_in);
+  const clockOutTime = new Date(timestamp);
+  const shiftHours = (clockOutTime.getTime() - clockInTime.getTime()) / 3600000;
+  let actualClockOut = timestamp;
+  let notes = record.notes;
+  if (shiftHours > 16) {
+    actualClockOut = new Date(clockInTime.getTime() + 16 * 3600000).toISOString();
+    notes = "Auto-capped at 16h; verify";
+  }
+  record.clock_out = actualClockOut;
   record.break_minutes = parsed.data.break_minutes ?? 0;
+  record.notes = notes;
   record.updated_at = timestamp;
   db.audit_logs.push({
     id: crypto.randomUUID(),
@@ -1652,7 +1866,11 @@ function handleClockOut(context: FeatureRequestContext): MockHandlerResponse {
     action: "attendance.clocked_out",
     table_name: "attendance_records",
     target_id: record.id,
-    details: { work_date: today, break_minutes: record.break_minutes },
+    details: {
+      work_date: record.work_date,
+      break_minutes: record.break_minutes,
+      capped: shiftHours > 16,
+    },
     created_at: timestamp,
   });
   saveMockDatabase(db);
@@ -1661,7 +1879,8 @@ function handleClockOut(context: FeatureRequestContext): MockHandlerResponse {
 
 function handleMyAttendance(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
-  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can view their attendance.");
+  if (user.role !== "worker")
+    return fail(403, "FORBIDDEN", "Only workers can view their attendance.");
   const { page, pageSize } = parsePagination(request, 20);
   const dateFrom = queryValue(request, "date_from");
   const dateTo = queryValue(request, "date_to");
@@ -1675,30 +1894,50 @@ function handleMyAttendance(context: FeatureRequestContext): MockHandlerResponse
   if (includeSummary) {
     const totalHours = rows.reduce((sum, record) => {
       if (!record.clock_out) return sum;
-      const hours = (new Date(record.clock_out).getTime() - new Date(record.clock_in).getTime()) / 3600000 - record.break_minutes / 60;
+      const hours =
+        (new Date(record.clock_out).getTime() - new Date(record.clock_in).getTime()) / 3600000 -
+        record.break_minutes / 60;
       return sum + Math.max(0, hours);
     }, 0);
     const totalBreakMinutes = rows.reduce((sum, record) => sum + record.break_minutes, 0);
-    return ok({ ...paginated, summary: { total_hours: Math.round(totalHours * 100) / 100, total_break_minutes: totalBreakMinutes } } satisfies AttendanceListResponse);
+    return ok({
+      ...paginated,
+      summary: {
+        total_hours: Math.round(totalHours * 100) / 100,
+        total_break_minutes: totalBreakMinutes,
+      },
+    } satisfies AttendanceListResponse);
   }
   return ok(paginated);
 }
 
 function handleManualAttendance(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
-  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can log manual attendance.");
+  if (user.role !== "worker")
+    return fail(403, "FORBIDDEN", "Only workers can log manual attendance.");
   const parsed = manualAttendancePayloadSchema.safeParse(request.body);
   if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
   const payload: ManualAttendanceRequest = parsed.data;
   const clockIn = new Date(payload.clock_in);
   const clockOut = new Date(payload.clock_out);
-  if (clockOut <= clockIn) return validationFail({ clock_out: "Clock out must be after clock in." });
+  if (clockOut <= clockIn)
+    return validationFail({ clock_out: "Clock out must be after clock in." });
   const durationHours = (clockOut.getTime() - clockIn.getTime()) / 3600000;
   const netHours = durationHours - payload.break_minutes / 60;
-  if (netHours <= 0 || netHours > 24) return validationFail({ clock_out: "Shift duration minus break must be between 0 and 24 hours." });
-  if (payload.work_date > todayDateOnly()) return validationFail({ work_date: "Work date cannot be in the future." });
+  if (netHours <= 0 || netHours > 24)
+    return validationFail({
+      clock_out: "Shift duration minus break must be between 0 and 24 hours.",
+    });
+  const today = todayDateOnly();
+  const sevenDaysAgo = addDaysDateOnly(today, -7);
+  if (payload.work_date > today)
+    return validationFail({ work_date: "Work date cannot be in the future." });
+  if (payload.work_date < sevenDaysAgo)
+    return validationFail({
+      work_date: "Work date cannot be more than 7 days ago.",
+    });
   const existing = db.attendance_records.find(
-    (record) => record.user_id === user.id && record.work_date === payload.work_date
+    (record) => record.user_id === user.id && record.work_date === payload.work_date,
   );
   if (existing) return fail(409, "CONFLICT", "An attendance record already exists for this date.");
   const timestamp = new Date().toISOString();
@@ -1736,15 +1975,25 @@ function handleQcSummary(context: FeatureRequestContext): MockHandlerResponse {
     return fail(403, "FORBIDDEN", "You do not have access to QC summary.");
   }
   const date = queryValue(context.request, "date") ?? todayDateOnly();
-  const approvedLogs = db.work_and_output_logs.filter(
-    (log) => log.status === "approved" && !db.qc_inspections.some((inspection) => inspection.work_log_id === log.id)
-  );
+  const approvedLogs = db.work_and_output_logs.filter((log) => {
+    if (log.status !== "approved") return false;
+    const inspections = db.qc_inspections.filter((item) => item.work_log_id === log.id);
+    const latest = inspections.sort((a, b) => b.inspected_at.localeCompare(a.inspected_at))[0];
+    return !latest || latest.result === "hold_for_rework";
+  });
   const awaitingInspection = approvedLogs.length;
-  const todayInspections = db.qc_inspections.filter((inspection) => inspection.inspected_at.startsWith(date));
+  const todayInspections = getLatestInspections(db).filter((inspection) =>
+    inspection.inspected_at.startsWith(date),
+  );
   const inspectedToday = todayInspections.length;
-  const passedToday = todayInspections.filter((inspection) => inspection.result === "passed").length;
+  const passedToday = todayInspections.filter(
+    (inspection) => inspection.result === "passed",
+  ).length;
   const passRateToday = inspectedToday > 0 ? passedToday / inspectedToday : null;
-  const defectsToday = todayInspections.reduce((sum, inspection) => sum + inspection.defective_units, 0);
+  const defectsToday = todayInspections.reduce(
+    (sum, inspection) => sum + inspection.defective_units,
+    0,
+  );
   const response: QcSummaryResponse = {
     awaiting_inspection: awaitingInspection,
     pass_rate_today: passRateToday,
@@ -1764,15 +2013,20 @@ function handleQcQueue(context: FeatureRequestContext): MockHandlerResponse {
   const sort = queryValue(request, "sort") ?? "approved_at";
   const order = queryValue(request, "order") ?? "desc";
   let items: QcQueueItem[] = [];
-  const approvedLogs = db.work_and_output_logs.filter(
-    (log) => log.status === "approved" && !db.qc_inspections.some((inspection) => inspection.work_log_id === log.id)
-  );
+  const approvedLogs = db.work_and_output_logs.filter((log) => {
+    if (log.status !== "approved") return false;
+    const inspections = db.qc_inspections.filter((item) => item.work_log_id === log.id);
+    const latest = inspections.sort((a, b) => b.inspected_at.localeCompare(a.inspected_at))[0];
+    return !latest || latest.result === "hold_for_rework";
+  });
   for (const log of approvedLogs) {
     const order = db.production_orders.find((item) => item.id === log.production_order_id);
     const sku = db.products_skus.find((item) => item.id === log.sku_id);
     const worker = db.users.find((item) => item.id === log.worker_id);
     const line = db.production_lines.find((item) => item.id === log.line_id);
     if (!order || !sku || !worker || !line) continue;
+    const inspections = db.qc_inspections.filter((item) => item.work_log_id === log.id);
+    const latest = inspections.sort((a, b) => b.inspected_at.localeCompare(a.inspected_at))[0];
     items.push({
       work_log_id: log.id,
       production_order_id: order.id,
@@ -1784,19 +2038,23 @@ function handleQcQueue(context: FeatureRequestContext): MockHandlerResponse {
       approved_units: log.units_completed,
       approved_at: log.reviewed_at ?? log.submitted_at,
       target_quantity: log.target_quantity,
+      is_reinspection: Boolean(latest && latest.result === "hold_for_rework"),
     });
   }
   if (search) {
     const lower = search.toLowerCase();
-    items = items.filter((item) =>
-      item.batch_code.toLowerCase().includes(lower) ||
-      item.sku_name.toLowerCase().includes(lower) ||
-      item.worker_name.toLowerCase().includes(lower)
+    items = items.filter(
+      (item) =>
+        item.batch_code.toLowerCase().includes(lower) ||
+        item.sku_name.toLowerCase().includes(lower) ||
+        item.worker_name.toLowerCase().includes(lower),
     );
   }
   items.sort((a, b) => {
-    const aVal = sort === "batch_code" ? a.batch_code : sort === "worker_name" ? a.worker_name : a.approved_at;
-    const bVal = sort === "batch_code" ? b.batch_code : sort === "worker_name" ? b.worker_name : b.approved_at;
+    const aVal =
+      sort === "batch_code" ? a.batch_code : sort === "worker_name" ? a.worker_name : a.approved_at;
+    const bVal =
+      sort === "batch_code" ? b.batch_code : sort === "worker_name" ? b.worker_name : b.approved_at;
     const comparison = String(aVal).localeCompare(String(bVal));
     return order === "asc" ? comparison : -comparison;
   });
@@ -1811,8 +2069,15 @@ function handleQcQueueDetail(context: FeatureRequestContext, logId: string): Moc
   }
   const log = db.work_and_output_logs.find((item) => item.id === logId);
   if (!log) return fail(404, "NOT_FOUND", "Work log not found.");
-  if (log.status !== "approved") return fail(409, "CONFLICT", "This work log is not approved for inspection.");
-  const existingInspection = db.qc_inspections.find((item) => item.work_log_id === logId);
+  if (log.status !== "approved")
+    return fail(409, "CONFLICT", "This work log is not approved for inspection.");
+  const inspections = db.qc_inspections.filter((item) => item.work_log_id === logId);
+  const latestInspection = inspections.sort((a, b) =>
+    b.inspected_at.localeCompare(a.inspected_at),
+  )[0];
+  const alreadyInspected = Boolean(
+    latestInspection && latestInspection.result !== "hold_for_rework",
+  );
   const order = db.production_orders.find((item) => item.id === log.production_order_id);
   const sku = db.products_skus.find((item) => item.id === log.sku_id);
   if (!order || !sku) return fail(404, "NOT_FOUND", "Related order or SKU not found.");
@@ -1820,8 +2085,9 @@ function handleQcQueueDetail(context: FeatureRequestContext, logId: string): Moc
     work_log: toWorkLogWithRelations(db, log),
     order: toOrderWithRelations(db, order),
     sku: toSkuWithRelations(db, sku),
-    already_inspected: Boolean(existingInspection),
-    inspection: existingInspection ? toQcInspectionWithRelations(db, existingInspection) : undefined,
+    already_inspected: alreadyInspected,
+    inspection: latestInspection ? toQcInspectionWithRelations(db, latestInspection) : undefined,
+    is_reinspection: Boolean(latestInspection && latestInspection.result === "hold_for_rework"),
   };
   return ok(response);
 }
@@ -1836,11 +2102,25 @@ function handleCreateQcInspection(context: FeatureRequestContext): MockHandlerRe
   const payload: CreateQcInspectionRequest = parsed.data;
   const log = db.work_and_output_logs.find((item) => item.id === payload.work_log_id);
   if (!log) return fail(404, "NOT_FOUND", "Work log not found.");
-  if (log.status !== "approved") return fail(409, "CONFLICT", "This work log is not approved for inspection.");
-  const existing = db.qc_inspections.find((item) => item.work_log_id === payload.work_log_id);
-  if (existing) return fail(409, "CONFLICT", "This work log has already been inspected.");
-  if (payload.passed_units + payload.defective_units > log.units_completed) {
-    return validationFail({ passed_units: "Passed plus defective units cannot exceed submitted units." });
+  if (log.status !== "approved")
+    return fail(409, "CONFLICT", "This work log is not approved for inspection.");
+  const existingInspections = db.qc_inspections.filter(
+    (item) => item.work_log_id === payload.work_log_id,
+  );
+  const latestInspection = existingInspections.sort((a, b) =>
+    b.inspected_at.localeCompare(a.inspected_at),
+  )[0];
+  if (latestInspection && latestInspection.result !== "hold_for_rework") {
+    return fail(
+      409,
+      "CONFLICT",
+      "This work log has already been inspected and cannot be re-inspected.",
+    );
+  }
+  if (payload.passed_units + payload.defective_units !== log.units_completed) {
+    return validationFail({
+      passed_units: "Passed plus defective units must equal submitted units.",
+    });
   }
   const timestamp = new Date().toISOString();
   const inspection: QcInspection = {
@@ -1869,7 +2149,12 @@ function handleCreateQcInspection(context: FeatureRequestContext): MockHandlerRe
     action: "qc.inspected",
     table_name: "qc_inspections",
     target_id: inspection.id,
-    details: { work_log_id: log.id, result: payload.result, passed_units: payload.passed_units, defective_units: payload.defective_units },
+    details: {
+      work_log_id: log.id,
+      result: payload.result,
+      passed_units: payload.passed_units,
+      defective_units: payload.defective_units,
+    },
     created_at: timestamp,
   });
   saveMockDatabase(db);
@@ -1878,7 +2163,16 @@ function handleCreateQcInspection(context: FeatureRequestContext): MockHandlerRe
 
 function handleQcInspections(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
-  if (!["qc_inspector", "admin", "plant_manager", "dept_head", "supervisor", "inventory_manager"].includes(user.role)) {
+  if (
+    ![
+      "qc_inspector",
+      "admin",
+      "plant_manager",
+      "dept_head",
+      "supervisor",
+      "inventory_manager",
+    ].includes(user.role)
+  ) {
     return fail(403, "FORBIDDEN", "You do not have access to QC inspections.");
   }
   const { page, pageSize } = parsePagination(request, 20);
@@ -1908,8 +2202,10 @@ function handleQcInspections(context: FeatureRequestContext): MockHandlerRespons
   if (inspectorId) rows = rows.filter((item) => item.inspector_id === inspectorId);
   if (result) rows = rows.filter((item) => item.result === result);
   rows = rows.slice().sort((a, b) => {
-    const aVal = sort === "batch_code" ? a.batch_code : sort === "result" ? a.result : a.inspected_at;
-    const bVal = sort === "batch_code" ? b.batch_code : sort === "result" ? b.result : b.inspected_at;
+    const aVal =
+      sort === "batch_code" ? a.batch_code : sort === "result" ? a.result : a.inspected_at;
+    const bVal =
+      sort === "batch_code" ? b.batch_code : sort === "result" ? b.result : b.inspected_at;
     const comparison = String(aVal).localeCompare(String(bVal));
     return order === "asc" ? comparison : -comparison;
   });
@@ -1927,7 +2223,7 @@ function handleQcDefectTrend(context: FeatureRequestContext): MockHandlerRespons
   const groupBy = queryValue(request, "group_by") ?? "day";
   const departmentId = queryValue(request, "department_id");
   const lineId = queryValue(request, "line_id");
-  let inspections = db.qc_inspections.filter((item) => {
+  let inspections = getLatestInspections(db).filter((item) => {
     const date = item.inspected_at.slice(0, 10);
     return date >= dateFrom && date <= dateTo;
   });
@@ -1980,8 +2276,11 @@ function handleQcTopDefects(context: FeatureRequestContext): MockHandlerResponse
   const dateFrom = queryValue(request, "date_from");
   const dateTo = queryValue(request, "date_to");
   const limit = Math.min(20, Math.max(1, parseInt(queryValue(request, "limit") ?? "5", 10)));
-  let inspections = db.qc_inspections.filter((item) => item.defective_units > 0 && item.defect_reason);
-  if (dateFrom) inspections = inspections.filter((item) => item.inspected_at.slice(0, 10) >= dateFrom);
+  let inspections = getLatestInspections(db).filter(
+    (item) => item.defective_units > 0 && item.defect_reason,
+  );
+  if (dateFrom)
+    inspections = inspections.filter((item) => item.inspected_at.slice(0, 10) >= dateFrom);
   if (dateTo) inspections = inspections.filter((item) => item.inspected_at.slice(0, 10) <= dateTo);
   if (user.role === "dept_head") {
     inspections = inspections.filter((item) => {
@@ -2015,12 +2314,21 @@ function handleInventorySummary(context: FeatureRequestContext): MockHandlerResp
     return fail(403, "FORBIDDEN", "You do not have access to inventory summary.");
   }
   const date = queryValue(context.request, "date") ?? todayDateOnly();
-  const lowStockItems = db.inventory_items.filter((item) => item.quantity_on_hand <= item.reorder_level).length;
-  const pendingMaterialRequests = db.material_requests.filter((request) => request.status === "requested").length;
-  const finishedGoodsReceivedToday = db.qc_inspections.filter(
-    (inspection) => inspection.result === "passed" && inspection.inspected_at.startsWith(date) && inspection.received_into_stock
+  const lowStockItems = db.inventory_items.filter(
+    (item) => item.quantity_on_hand <= item.reorder_level,
   ).length;
-  const dispatchesToday = db.dispatch_logs.filter((log) => log.dispatched_at.startsWith(date)).length;
+  const pendingMaterialRequests = db.material_requests.filter(
+    (request) => request.status === "requested",
+  ).length;
+  const finishedGoodsReceivedToday = db.qc_inspections.filter(
+    (inspection) =>
+      inspection.result === "passed" &&
+      inspection.inspected_at.startsWith(date) &&
+      inspection.received_into_stock,
+  ).length;
+  const dispatchesToday = db.dispatch_logs.filter((log) =>
+    log.dispatched_at.startsWith(date),
+  ).length;
   const response: InventorySummaryResponse = {
     low_stock_items: lowStockItems,
     pending_material_requests: pendingMaterialRequests,
@@ -2048,18 +2356,30 @@ function handleInventoryItems(context: FeatureRequestContext): MockHandlerRespon
   if (lowStock) rows = rows.filter((item) => item.quantity_on_hand <= item.reorder_level);
   if (search) {
     const lower = search.toLowerCase();
-    rows = rows.filter((item) =>
-      item.name.toLowerCase().includes(lower) ||
-      item.code.toLowerCase().includes(lower) ||
-      item.location?.toLowerCase().includes(lower)
+    rows = rows.filter(
+      (item) =>
+        item.name.toLowerCase().includes(lower) ||
+        item.code.toLowerCase().includes(lower) ||
+        item.location?.toLowerCase().includes(lower),
     );
   }
   rows = rows.slice().sort((a, b) => {
-    const aVal = sort === "quantity_on_hand" ? a.quantity_on_hand : sort === "reorder_level" ? a.reorder_level : a.name;
-    const bVal = sort === "quantity_on_hand" ? b.quantity_on_hand : sort === "reorder_level" ? b.reorder_level : b.name;
-    const comparison = typeof aVal === "number" && typeof bVal === "number"
-      ? aVal - bVal
-      : String(aVal).localeCompare(String(bVal));
+    const aVal =
+      sort === "quantity_on_hand"
+        ? a.quantity_on_hand
+        : sort === "reorder_level"
+          ? a.reorder_level
+          : a.name;
+    const bVal =
+      sort === "quantity_on_hand"
+        ? b.quantity_on_hand
+        : sort === "reorder_level"
+          ? b.reorder_level
+          : b.name;
+    const comparison =
+      typeof aVal === "number" && typeof bVal === "number"
+        ? aVal - bVal
+        : String(aVal).localeCompare(String(bVal));
     return order === "asc" ? comparison : -comparison;
   });
   const items = rows.map((item) => toInventoryItemWithRelations(db, item));
@@ -2076,7 +2396,8 @@ function handleReceiveSupply(context: FeatureRequestContext, itemId: string): Mo
   const payload: ReceiveSupplyRequest = parsed.data;
   const item = db.inventory_items.find((inventoryItem) => inventoryItem.id === itemId);
   if (!item) return fail(404, "NOT_FOUND", "Inventory item not found.");
-  if (item.item_type !== "raw_material") return validationFail({ item: "Only raw materials can receive supply." });
+  if (item.item_type !== "raw_material")
+    return validationFail({ item: "Only raw materials can receive supply." });
   const timestamp = new Date().toISOString();
   item.quantity_on_hand += payload.quantity;
   item.updated_at = timestamp;
@@ -2101,7 +2422,10 @@ function handleReceiveSupply(context: FeatureRequestContext, itemId: string): Mo
     action: "inventory.received_supply",
     table_name: "inventory_items",
     target_id: item.id,
-    details: { quantity: payload.quantity, reference: payload.reference ?? null },
+    details: {
+      quantity: payload.quantity,
+      reference: payload.reference ?? null,
+    },
     created_at: timestamp,
   });
   saveMockDatabase(db);
@@ -2114,39 +2438,55 @@ function handleReceiveSupply(context: FeatureRequestContext, itemId: string): Mo
 function handleReceivingQueue(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db, user } = context;
   if (!["inventory_manager", "admin"].includes(user.role)) {
-    return fail(403, "FORBIDDEN", "Only inventory managers and admins can view the receiving queue.");
+    return fail(
+      403,
+      "FORBIDDEN",
+      "Only inventory managers and admins can view the receiving queue.",
+    );
   }
   const { page, pageSize } = parsePagination(request, 20);
   const search = queryValue(request, "search");
   const dateFrom = queryValue(request, "date_from");
   const dateTo = queryValue(request, "date_to");
-  let inspections = db.qc_inspections.filter(
-    (inspection) => inspection.result === "passed" && !inspection.received_into_stock
-  );
-  if (dateFrom) inspections = inspections.filter((item) => item.inspected_at.slice(0, 10) >= dateFrom);
+  let inspections = db.qc_inspections.filter((inspection) => {
+    if (inspection.result !== "passed" || inspection.received_into_stock) return false;
+    const allForLog = db.qc_inspections.filter(
+      (item) => item.work_log_id === inspection.work_log_id,
+    );
+    const latest = allForLog.sort((a, b) => b.inspected_at.localeCompare(a.inspected_at))[0];
+    return latest?.id === inspection.id;
+  });
+  if (dateFrom)
+    inspections = inspections.filter((item) => item.inspected_at.slice(0, 10) >= dateFrom);
   if (dateTo) inspections = inspections.filter((item) => item.inspected_at.slice(0, 10) <= dateTo);
   if (search) {
     const lower = search.toLowerCase();
-    inspections = inspections.filter((item) =>
-      item.batch_code.toLowerCase().includes(lower) ||
-      db.products_skus.find((sku) => sku.id === item.sku_id)?.name.toLowerCase().includes(lower)
+    inspections = inspections.filter(
+      (item) =>
+        item.batch_code.toLowerCase().includes(lower) ||
+        db.products_skus
+          .find((sku) => sku.id === item.sku_id)
+          ?.name.toLowerCase()
+          .includes(lower),
     );
   }
-  const items: ReceivingQueueItem[] = inspections.map((inspection) => {
-    const sku = db.products_skus.find((item) => item.id === inspection.sku_id);
-    const inspector = db.users.find((item) => item.id === inspection.inspector_id);
-    return {
-      qc_inspection_id: inspection.id,
-      work_log_id: inspection.work_log_id,
-      production_order_id: inspection.production_order_id,
-      batch_code: inspection.batch_code,
-      sku_id: inspection.sku_id,
-      sku_name: sku?.name ?? "Unknown SKU",
-      passed_units: inspection.passed_units,
-      inspected_at: inspection.inspected_at,
-      inspector_name: inspector?.full_name ?? "Unknown inspector",
-    };
-  }).sort((a, b) => b.inspected_at.localeCompare(a.inspected_at));
+  const items: ReceivingQueueItem[] = inspections
+    .map((inspection) => {
+      const sku = db.products_skus.find((item) => item.id === inspection.sku_id);
+      const inspector = db.users.find((item) => item.id === inspection.inspector_id);
+      return {
+        qc_inspection_id: inspection.id,
+        work_log_id: inspection.work_log_id,
+        production_order_id: inspection.production_order_id,
+        batch_code: inspection.batch_code,
+        sku_id: inspection.sku_id,
+        sku_name: sku?.name ?? "Unknown SKU",
+        passed_units: inspection.passed_units,
+        inspected_at: inspection.inspected_at,
+        inspector_name: inspector?.full_name ?? "Unknown inspector",
+      };
+    })
+    .sort((a, b) => b.inspected_at.localeCompare(a.inspected_at));
   return ok(paginate(items, page, pageSize) satisfies ReceivingQueueResponse);
 }
 
@@ -2160,15 +2500,24 @@ function handleReceiveFinishedGoods(context: FeatureRequestContext): MockHandler
   const payload: ReceiveFinishedGoodsRequest = parsed.data;
   const inspection = db.qc_inspections.find((item) => item.id === payload.qc_inspection_id);
   if (!inspection) return fail(404, "NOT_FOUND", "QC inspection not found.");
-  if (inspection.result !== "passed") return validationFail({ qc_inspection_id: "Only passed inspections can be received." });
-  if (inspection.received_into_stock) return fail(409, "CONFLICT", "This batch has already been received into stock.");
+  if (inspection.result !== "passed")
+    return validationFail({
+      qc_inspection_id: "Only passed inspections can be received.",
+    });
+  if (inspection.received_into_stock)
+    return fail(409, "CONFLICT", "This batch has already been received into stock.");
   const quantity = payload.quantity_received ?? inspection.passed_units;
   if (quantity !== inspection.passed_units) {
-    return validationFail({ quantity_received: "Quantity received must equal passed units." });
+    return validationFail({
+      quantity_received: "Quantity received must equal passed units.",
+    });
   }
   const sku = db.products_skus.find((item) => item.id === inspection.sku_id);
   if (!sku) return fail(404, "NOT_FOUND", "SKU not found.");
-  let item = db.inventory_items.find((inventoryItem) => inventoryItem.sku_id === sku.id && inventoryItem.item_type === "finished_good");
+  let item = db.inventory_items.find(
+    (inventoryItem) =>
+      inventoryItem.sku_id === sku.id && inventoryItem.item_type === "finished_good",
+  );
   if (!item) {
     item = {
       id: crypto.randomUUID(),
@@ -2209,14 +2558,21 @@ function handleReceiveFinishedGoods(context: FeatureRequestContext): MockHandler
     action: "inventory.received_finished_goods",
     table_name: "inventory_items",
     target_id: item.id,
-    details: { qc_inspection_id: inspection.id, quantity, batch_code: inspection.batch_code },
+    details: {
+      qc_inspection_id: inspection.id,
+      quantity,
+      batch_code: inspection.batch_code,
+    },
     created_at: timestamp,
   });
   saveMockDatabase(db);
-  return ok({
-    item: toInventoryItemWithRelations(db, item),
-    movement: toStockMovementWithRelations(db, movement),
-  } satisfies ReceiveFinishedGoodsResponse, 201);
+  return ok(
+    {
+      item: toInventoryItemWithRelations(db, item),
+      movement: toStockMovementWithRelations(db, movement),
+    } satisfies ReceiveFinishedGoodsResponse,
+    201,
+  );
 }
 
 function handleStockMovements(context: FeatureRequestContext): MockHandlerResponse {
@@ -2239,18 +2595,22 @@ function handleStockMovements(context: FeatureRequestContext): MockHandlerRespon
   if (dateTo) rows = rows.filter((item) => item.created_at.slice(0, 10) <= dateTo);
   if (search) {
     const lower = search.toLowerCase();
-    rows = rows.filter((item) =>
-      item.batch_code?.toLowerCase().includes(lower) ||
-      item.notes?.toLowerCase().includes(lower) ||
-      toStockMovementWithRelations(db, item).item_name.toLowerCase().includes(lower)
+    rows = rows.filter(
+      (item) =>
+        item.batch_code?.toLowerCase().includes(lower) ||
+        item.notes?.toLowerCase().includes(lower) ||
+        toStockMovementWithRelations(db, item).item_name.toLowerCase().includes(lower),
     );
   }
   rows = rows.slice().sort((a, b) => {
-    const aVal = sort === "quantity" ? a.quantity : sort === "movement_type" ? a.movement_type : a.created_at;
-    const bVal = sort === "quantity" ? b.quantity : sort === "movement_type" ? b.movement_type : b.created_at;
-    const comparison = typeof aVal === "number" && typeof bVal === "number"
-      ? aVal - bVal
-      : String(aVal).localeCompare(String(bVal));
+    const aVal =
+      sort === "quantity" ? a.quantity : sort === "movement_type" ? a.movement_type : a.created_at;
+    const bVal =
+      sort === "quantity" ? b.quantity : sort === "movement_type" ? b.movement_type : b.created_at;
+    const comparison =
+      typeof aVal === "number" && typeof bVal === "number"
+        ? aVal - bVal
+        : String(aVal).localeCompare(String(bVal));
     return order === "asc" ? comparison : -comparison;
   });
   const items = rows.map((item) => toStockMovementWithRelations(db, item));
@@ -2273,19 +2633,23 @@ function handleDispatchLogs(context: FeatureRequestContext): MockHandlerResponse
   if (dateTo) rows = rows.filter((item) => item.dispatched_at.slice(0, 10) <= dateTo);
   if (search) {
     const lower = search.toLowerCase();
-    rows = rows.filter((item) =>
-      item.destination.toLowerCase().includes(lower) ||
-      item.reference?.toLowerCase().includes(lower) ||
-      item.notes?.toLowerCase().includes(lower) ||
-      toDispatchLogWithRelations(db, item).item_name.toLowerCase().includes(lower)
+    rows = rows.filter(
+      (item) =>
+        item.destination.toLowerCase().includes(lower) ||
+        item.reference?.toLowerCase().includes(lower) ||
+        item.notes?.toLowerCase().includes(lower) ||
+        toDispatchLogWithRelations(db, item).item_name.toLowerCase().includes(lower),
     );
   }
   rows = rows.slice().sort((a, b) => {
-    const aVal = sort === "quantity" ? a.quantity : sort === "destination" ? a.destination : a.dispatched_at;
-    const bVal = sort === "quantity" ? b.quantity : sort === "destination" ? b.destination : b.dispatched_at;
-    const comparison = typeof aVal === "number" && typeof bVal === "number"
-      ? aVal - bVal
-      : String(aVal).localeCompare(String(bVal));
+    const aVal =
+      sort === "quantity" ? a.quantity : sort === "destination" ? a.destination : a.dispatched_at;
+    const bVal =
+      sort === "quantity" ? b.quantity : sort === "destination" ? b.destination : b.dispatched_at;
+    const comparison =
+      typeof aVal === "number" && typeof bVal === "number"
+        ? aVal - bVal
+        : String(aVal).localeCompare(String(bVal));
     return order === "asc" ? comparison : -comparison;
   });
   const items = rows.map((item) => toDispatchLogWithRelations(db, item));
@@ -2300,11 +2664,20 @@ function handleCreateDispatchLog(context: FeatureRequestContext): MockHandlerRes
   const parsed = createDispatchLogPayloadSchema.safeParse(request.body);
   if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
   const payload: CreateDispatchLogRequest = parsed.data;
-  const item = db.inventory_items.find((inventoryItem) => inventoryItem.id === payload.inventory_item_id);
+  const item = db.inventory_items.find(
+    (inventoryItem) => inventoryItem.id === payload.inventory_item_id,
+  );
   if (!item) return fail(404, "NOT_FOUND", "Inventory item not found.");
-  if (item.item_type !== "finished_good") return validationFail({ inventory_item_id: "Only finished goods can be dispatched." });
+  if (item.item_type !== "finished_good")
+    return validationFail({
+      inventory_item_id: "Only finished goods can be dispatched.",
+    });
   if (item.quantity_on_hand < payload.quantity) {
-    return fail(409, "INSUFFICIENT_STOCK", `Insufficient stock. Available: ${item.quantity_on_hand}, requested: ${payload.quantity}`);
+    return fail(
+      409,
+      "INSUFFICIENT_STOCK",
+      `Insufficient stock. Available: ${item.quantity_on_hand}, requested: ${payload.quantity}`,
+    );
   }
   const timestamp = new Date().toISOString();
   item.quantity_on_hand -= payload.quantity;
@@ -2343,21 +2716,33 @@ function handleCreateDispatchLog(context: FeatureRequestContext): MockHandlerRes
     action: "dispatch.recorded",
     table_name: "dispatch_logs",
     target_id: dispatch.id,
-    details: { inventory_item_id: item.id, quantity: payload.quantity, destination: payload.destination },
+    details: {
+      inventory_item_id: item.id,
+      quantity: payload.quantity,
+      destination: payload.destination,
+    },
     created_at: timestamp,
   });
   saveMockDatabase(db);
   return ok(toDispatchLogWithRelations(db, dispatch), 201);
 }
 
-function handleApproveMaterialRequest(context: FeatureRequestContext, id: string): MockHandlerResponse {
+function handleApproveMaterialRequest(
+  context: FeatureRequestContext,
+  id: string,
+): MockHandlerResponse {
   const { db, user } = context;
   if (!["inventory_manager", "admin"].includes(user.role)) {
-    return fail(403, "FORBIDDEN", "Only inventory managers and admins can approve material requests.");
+    return fail(
+      403,
+      "FORBIDDEN",
+      "Only inventory managers and admins can approve material requests.",
+    );
   }
   const request = db.material_requests.find((item) => item.id === id);
   if (!request) return fail(404, "NOT_FOUND", "Material request not found.");
-  if (request.status !== "requested") return fail(409, "CONFLICT", "This request has already been processed.");
+  if (request.status !== "requested")
+    return fail(409, "CONFLICT", "This request has already been processed.");
   const timestamp = new Date().toISOString();
   request.status = "approved";
   request.decided_by = user.id;
@@ -2377,10 +2762,17 @@ function handleApproveMaterialRequest(context: FeatureRequestContext, id: string
   return ok(mapMaterialRequest(db, request));
 }
 
-function handleRejectMaterialRequest(context: FeatureRequestContext, id: string): MockHandlerResponse {
+function handleRejectMaterialRequest(
+  context: FeatureRequestContext,
+  id: string,
+): MockHandlerResponse {
   const { request, db, user } = context;
   if (!["inventory_manager", "admin"].includes(user.role)) {
-    return fail(403, "FORBIDDEN", "Only inventory managers and admins can reject material requests.");
+    return fail(
+      403,
+      "FORBIDDEN",
+      "Only inventory managers and admins can reject material requests.",
+    );
   }
   const parsed = materialRequestRejectSchema.safeParse(request.body);
   if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
@@ -2409,24 +2801,43 @@ function handleRejectMaterialRequest(context: FeatureRequestContext, id: string)
   return ok(mapMaterialRequest(db, materialRequest));
 }
 
-function handleIssueMaterialRequest(context: FeatureRequestContext, id: string): MockHandlerResponse {
+function handleIssueMaterialRequest(
+  context: FeatureRequestContext,
+  id: string,
+): MockHandlerResponse {
   const { request, db, user } = context;
   if (!["inventory_manager", "admin"].includes(user.role)) {
-    return fail(403, "FORBIDDEN", "Only inventory managers and admins can issue material requests.");
+    return fail(
+      403,
+      "FORBIDDEN",
+      "Only inventory managers and admins can issue material requests.",
+    );
   }
   const parsed = materialRequestIssueSchema.safeParse(request.body ?? {});
   if (!parsed.success) return validationFail(zonedFieldErrors(parsed.error.issues));
   const materialRequest = db.material_requests.find((item) => item.id === id);
   if (!materialRequest) return fail(404, "NOT_FOUND", "Material request not found.");
-  if (materialRequest.status !== "approved") return fail(409, "CONFLICT", "Only approved requests can be issued.");
-  const item = db.inventory_items.find((inventoryItem) => inventoryItem.id === materialRequest.inventory_item_id);
+  if (materialRequest.status !== "approved")
+    return fail(409, "CONFLICT", "Only approved requests can be issued.");
+  const item = db.inventory_items.find(
+    (inventoryItem) => inventoryItem.id === materialRequest.inventory_item_id,
+  );
   if (!item) return fail(404, "NOT_FOUND", "Inventory item not found.");
-  const quantityToIssue = parsed.data.quantity_issued !== undefined ? Number(parsed.data.quantity_issued) : materialRequest.quantity_requested;
+  const quantityToIssue =
+    parsed.data.quantity_issued !== undefined
+      ? Number(parsed.data.quantity_issued)
+      : materialRequest.quantity_requested;
   if (quantityToIssue > materialRequest.quantity_requested) {
-    return validationFail({ quantity_issued: "Quantity issued cannot exceed requested quantity." });
+    return validationFail({
+      quantity_issued: "Quantity issued cannot exceed requested quantity.",
+    });
   }
   if (item.quantity_on_hand < quantityToIssue) {
-    return fail(409, "INSUFFICIENT_STOCK", `Insufficient stock for ${item.name}. Available: ${item.quantity_on_hand}, requested: ${quantityToIssue}`);
+    return fail(
+      409,
+      "INSUFFICIENT_STOCK",
+      `Insufficient stock for ${item.name}. Available: ${item.quantity_on_hand}, requested: ${quantityToIssue}`,
+    );
   }
   const timestamp = new Date().toISOString();
   item.quantity_on_hand -= quantityToIssue;
@@ -2463,7 +2874,10 @@ function handleIssueMaterialRequest(context: FeatureRequestContext, id: string):
   return ok(mapMaterialRequest(db, materialRequest));
 }
 
-function toInventoryItemWithRelations(db: MockDatabase, item: InventoryItem): InventoryItemWithRelations {
+function toInventoryItemWithRelations(
+  db: MockDatabase,
+  item: InventoryItem,
+): InventoryItemWithRelations {
   const sku = item.sku_id ? db.products_skus.find((s) => s.id === item.sku_id) : undefined;
   return {
     ...item,
@@ -2504,10 +2918,7 @@ function handleUsersList(context: FeatureRequestContext): MockHandlerResponse {
     users = users.filter((item) => item.department_id === user.department_id);
   } else if (user.role === "supervisor") {
     users = users.filter(
-      (item) =>
-        item.role === "worker" &&
-        user.line_id !== null &&
-        item.line_id === user.line_id
+      (item) => item.role === "worker" && user.line_id !== null && item.line_id === user.line_id,
     );
   } else if (user.role === "plant_manager") {
     users = users.filter((item) => item.is_active);
@@ -2516,8 +2927,7 @@ function handleUsersList(context: FeatureRequestContext): MockHandlerResponse {
   if (search) {
     users = users.filter(
       (item) =>
-        includesInsensitive(item.full_name, search) ||
-        includesInsensitive(item.email, search)
+        includesInsensitive(item.full_name, search) || includesInsensitive(item.email, search),
     );
   }
   if (role) {
@@ -2540,11 +2950,9 @@ function handleUsersList(context: FeatureRequestContext): MockHandlerResponse {
   const direction = order === "asc" ? 1 : -1;
   users.sort((a, b) => {
     const comparison = String(a[sortKey as keyof User]).localeCompare(
-      String(b[sortKey as keyof User])
+      String(b[sortKey as keyof User]),
     );
-    return comparison !== 0
-      ? comparison * direction
-      : a.id.localeCompare(b.id);
+    return comparison !== 0 ? comparison * direction : a.id.localeCompare(b.id);
   });
 
   const items = users.map((item) => toUserWithRelations(db, item));
@@ -2559,9 +2967,7 @@ function handleDepartments(context: FeatureRequestContext): MockHandlerResponse 
   return ok({ items });
 }
 
-function handleProductionLines(
-  context: FeatureRequestContext
-): MockHandlerResponse {
+function handleProductionLines(context: FeatureRequestContext): MockHandlerResponse {
   const { request, db } = context;
   const departmentId = queryValue(request, "department_id");
   const includeInactive = queryValue(request, "include_inactive") === "true";
@@ -2595,9 +3001,7 @@ function handleSkus(context: FeatureRequestContext): MockHandlerResponse {
   }
   if (search) {
     skus = skus.filter(
-      (sku) =>
-        includesInsensitive(sku.name, search) ||
-        includesInsensitive(sku.code, search)
+      (sku) => includesInsensitive(sku.name, search) || includesInsensitive(sku.code, search),
     );
   }
   skus.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -2613,9 +3017,7 @@ function decodePathSegment(segment: string): string {
   }
 }
 
-export function handleFeatureRequest(
-  context: FeatureRequestContext
-): MockHandlerResponse {
+export function handleFeatureRequest(context: FeatureRequestContext): MockHandlerResponse {
   const { request } = context;
   const method = request.method.toUpperCase();
   const path = request.path;
@@ -2645,24 +3047,17 @@ export function handleFeatureRequest(
 
   const statusMatch = path.match(/^\/production-orders\/([^/]+)\/status$/);
   if (method === "POST" && statusMatch) {
-    return handleUpdateOrderStatus(
-      context,
-      decodePathSegment(statusMatch[1])
-    );
+    return handleUpdateOrderStatus(context, decodePathSegment(statusMatch[1]));
   }
 
   const nestedMatch = path.match(
-    /^\/production-orders\/([^/]+)\/(work-logs|material-requests|qc-inspections|stock-movements)$/
+    /^\/production-orders\/([^/]+)\/(work-logs|material-requests|qc-inspections|stock-movements)$/,
   );
   if (method === "GET" && nestedMatch) {
     return handleNestedList(
       context,
       decodePathSegment(nestedMatch[1]),
-      nestedMatch[2] as
-        | "work-logs"
-        | "material-requests"
-        | "qc-inspections"
-        | "stock-movements"
+      nestedMatch[2] as "work-logs" | "material-requests" | "qc-inspections" | "stock-movements",
     );
   }
 
@@ -2678,15 +3073,19 @@ export function handleFeatureRequest(
   if (method === "POST" && path === "/assignments") return handleCreateAssignment(context);
   if (method === "GET" && path === "/work-logs") return handleWorkLogs(context);
   const approveMatch = path.match(/^\/work-logs\/([^/]+)\/approve$/);
-  if (method === "POST" && approveMatch) return handleReviewWorkLog(context, decodePathSegment(approveMatch[1]), true);
+  if (method === "POST" && approveMatch)
+    return handleReviewWorkLog(context, decodePathSegment(approveMatch[1]), true);
   const rejectMatch = path.match(/^\/work-logs\/([^/]+)\/reject$/);
-  if (method === "POST" && rejectMatch) return handleReviewWorkLog(context, decodePathSegment(rejectMatch[1]), false);
+  if (method === "POST" && rejectMatch)
+    return handleReviewWorkLog(context, decodePathSegment(rejectMatch[1]), false);
   if (method === "GET" && path === "/material-requests") return handleMaterialRequests(context);
-  if (method === "POST" && path === "/material-requests") return handleCreateMaterialRequest(context);
+  if (method === "POST" && path === "/material-requests")
+    return handleCreateMaterialRequest(context);
   if (method === "GET" && path === "/line-issues") return handleLineIssues(context);
   if (method === "POST" && path === "/line-issues") return handleCreateLineIssue(context);
   const resolveMatch = path.match(/^\/line-issues\/([^/]+)\/resolve$/);
-  if (method === "POST" && resolveMatch) return handleResolveLineIssue(context, decodePathSegment(resolveMatch[1]));
+  if (method === "POST" && resolveMatch)
+    return handleResolveLineIssue(context, decodePathSegment(resolveMatch[1]));
 
   const detailMatch = path.match(/^\/production-orders\/([^/]+)$/);
   if (method === "GET" && detailMatch) {
@@ -2696,7 +3095,8 @@ export function handleFeatureRequest(
   if (method === "GET" && path === "/worker/shift") return handleWorkerShift(context);
   if (method === "GET" && path === "/worker/tasks") return handleWorkerTasks(context);
   const completeTaskMatch = path.match(/^\/worker\/tasks\/([^/]+)\/complete$/);
-  if (method === "PATCH" && completeTaskMatch) return handleCompleteTask(context, decodePathSegment(completeTaskMatch[1]));
+  if (method === "PATCH" && completeTaskMatch)
+    return handleCompleteTask(context, decodePathSegment(completeTaskMatch[1]));
   if (method === "GET" && path === "/worker/submissions") return handleWorkerSubmissions(context);
   if (method === "POST" && path === "/work-logs") return handleCreateWorkLog(context);
   if (method === "POST" && path === "/attendance/clock-in") return handleClockIn(context);
@@ -2707,7 +3107,8 @@ export function handleFeatureRequest(
   if (method === "GET" && path === "/qc/summary") return handleQcSummary(context);
   if (method === "GET" && path === "/qc/queue") return handleQcQueue(context);
   const qcQueueMatch = path.match(/^\/qc\/queue\/([^/]+)$/);
-  if (method === "GET" && qcQueueMatch) return handleQcQueueDetail(context, decodePathSegment(qcQueueMatch[1]));
+  if (method === "GET" && qcQueueMatch)
+    return handleQcQueueDetail(context, decodePathSegment(qcQueueMatch[1]));
   if (method === "POST" && path === "/qc/inspections") return handleCreateQcInspection(context);
   if (method === "GET" && path === "/qc/inspections") return handleQcInspections(context);
   if (method === "GET" && path === "/qc/defect-trend") return handleQcDefectTrend(context);
@@ -2716,18 +3117,24 @@ export function handleFeatureRequest(
   if (method === "GET" && path === "/inventory/summary") return handleInventorySummary(context);
   if (method === "GET" && path === "/inventory/items") return handleInventoryItems(context);
   const receiveSupplyMatch = path.match(/^\/inventory\/items\/([^/]+)\/receive$/);
-  if (method === "POST" && receiveSupplyMatch) return handleReceiveSupply(context, decodePathSegment(receiveSupplyMatch[1]));
-  if (method === "GET" && path === "/inventory/receiving-queue") return handleReceivingQueue(context);
-  if (method === "POST" && path === "/inventory/receiving") return handleReceiveFinishedGoods(context);
+  if (method === "POST" && receiveSupplyMatch)
+    return handleReceiveSupply(context, decodePathSegment(receiveSupplyMatch[1]));
+  if (method === "GET" && path === "/inventory/receiving-queue")
+    return handleReceivingQueue(context);
+  if (method === "POST" && path === "/inventory/receiving")
+    return handleReceiveFinishedGoods(context);
   if (method === "GET" && path === "/stock-movements") return handleStockMovements(context);
   if (method === "GET" && path === "/dispatch-logs") return handleDispatchLogs(context);
   if (method === "POST" && path === "/dispatch-logs") return handleCreateDispatchLog(context);
   const approveMaterialRequestMatch = path.match(/^\/material-requests\/([^/]+)\/approve$/);
-  if (method === "POST" && approveMaterialRequestMatch) return handleApproveMaterialRequest(context, decodePathSegment(approveMaterialRequestMatch[1]));
+  if (method === "POST" && approveMaterialRequestMatch)
+    return handleApproveMaterialRequest(context, decodePathSegment(approveMaterialRequestMatch[1]));
   const rejectMaterialRequestMatch = path.match(/^\/material-requests\/([^/]+)\/reject$/);
-  if (method === "POST" && rejectMaterialRequestMatch) return handleRejectMaterialRequest(context, decodePathSegment(rejectMaterialRequestMatch[1]));
+  if (method === "POST" && rejectMaterialRequestMatch)
+    return handleRejectMaterialRequest(context, decodePathSegment(rejectMaterialRequestMatch[1]));
   const issueMaterialRequestMatch = path.match(/^\/material-requests\/([^/]+)\/issue$/);
-  if (method === "POST" && issueMaterialRequestMatch) return handleIssueMaterialRequest(context, decodePathSegment(issueMaterialRequestMatch[1]));
+  if (method === "POST" && issueMaterialRequestMatch)
+    return handleIssueMaterialRequest(context, decodePathSegment(issueMaterialRequestMatch[1]));
 
   return fail(404, "NOT_FOUND", "This mock endpoint does not exist.");
 }

@@ -33,9 +33,7 @@ export function DateRangeFilter({
 
   return (
     <fieldset className={className}>
-      <legend className="mb-1.5 text-xs font-medium text-[#666157]">
-        {label}
-      </legend>
+      <legend className="mb-1.5 text-xs font-medium text-[#666157]">{label}</legend>
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
           <label htmlFor={fromId} className="sr-only">

@@ -4,10 +4,10 @@ This is the frontend-to-backend contract. The UI only ever calls these endpoints
 
 ## Conventions
 
-- **Base URL**: `NEXT_PUBLIC_API_URL` (default `http://localhost:4000`). All requests use `credentials: "include"`.
-- **Auth**: password login issues an `httpOnly`, `Secure`, `SameSite=Lax`, `Path=/` session cookie named `factoryos_session` (8 hour max age, matching `SESSION_MAX_AGE_SECONDS`). In real mode no tokens are stored in `localStorage`, `sessionStorage`, or JS-readable cookies. Mock mode uses a dev-only signed cookie instead (see Mock adapter behavior); mocks never run in production.
+- **Base URL**: `/api` (same-origin proxy). The Next.js server rewrites `/api/:path*` to `${BACKEND_URL}/:path*`. All requests use `credentials: "include"`. `BACKEND_URL` is a server-only environment variable (not `NEXT_PUBLIC_*`).
+- **Auth**: password login issues an `httpOnly`, `Secure`, `SameSite=Lax`, `Path=/` session cookie named `factoryos_session` (8 hour max age, matching `SESSION_MAX_AGE_SECONDS`). The cookie is first-party through the `/api` proxy. In real mode no tokens are stored in `localStorage`, `sessionStorage`, or JS-readable cookies. Mock mode uses a dev-only signed cookie instead (see Mock adapter behavior); mocks never run in production. The backend still enforces strict CORS for the frontend origin and keeps `SameSite=Lax`, `HttpOnly`, `Secure`.
 - **CSRF**: `GET /auth/csrf` (also returned by `GET /auth/session`) returns a token kept in memory by the API client; every `POST`, `PUT`, `PATCH`, `DELETE` sends it as `X-CSRF-Token`. A missing/invalid token returns `403 CSRF_INVALID`; the client refreshes the token and retries once before surfacing an error.
-- **Roles** (role keys): `worker`, `supervisor`, `qc_inspector`, `inventory_manager`, `dept_head`, `plant_manager`, `admin`. `admin` may call every route. The backend derives actor id and role from the session; clients never send `actor_id` or `role` for themselves.
+- **Roles** (role keys): `worker`, `supervisor`, `qc_inspector`, `inventory_manager`, `dept_head`, `plant_manager`, `admin`. `admin` may call every route except worker self-service (`/worker/*` routes and worker-only actions). The backend derives actor id and role from the session; clients never send `actor_id` or `role` for themselves.
 - **Dates**: ISO 8601 UTC strings on the wire (e.g. `2026-12-19T08:30:00.000Z`); date-only filters use `YYYY-MM-DD` interpreted in the plant timezone (default `Asia/Karachi`). UI displays in the user's local timezone with `date-fns`.
 - **Pagination envelope** (all list endpoints unless noted):
   ```json
@@ -31,7 +31,7 @@ This is the frontend-to-backend contract. The UI only ever calls these endpoints
   }
   ```
   Standard codes: `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `CSRF_INVALID` (403), `NOT_FOUND` (404), `VALIDATION_ERROR` (422), `CONFLICT` (409), `RATE_LIMITED` (429), `INTERNAL` (500).
-- **401 handling**: an API 401 redirects to `/login?reason=expired` with a toast, except login attempts (handled inline with the generic error) and `/auth/csrf`. **403 handling**: a non-CSRF 403 sends an authenticated user to `/forbidden`; never silently hides data. **Login 401** always returns the generic message `Invalid email or password`.
+- **401 handling**: an API 401 redirects to `/login?reason=expired` with a toast, except login attempts (handled inline with the generic error) and `/auth/csrf`. **403 handling**: a non-CSRF 403 on a GET request sends an authenticated user to `/forbidden`; on a mutation (POST/PUT/PATCH/DELETE) it shows a toast with the server message and stays on the page. Never silently hides data. **Login 401** always returns the generic message `Invalid email or password`.
 - **Allowed roles** below include `admin` implicitly for every authenticated endpoint unless stated otherwise.
 
 ## Schema addition
@@ -42,7 +42,7 @@ This is the frontend-to-backend contract. The UI only ever calls these endpoints
 
 - Public routes are `/` and `/login`; every other known app route requires a session. Unauthenticated requests redirect to `/login?next=<path+query>`, and login returns there after success only if the signed-in role can access it; otherwise login lands on the role home.
 - Role home mapping: `worker` -> `/worker`, `supervisor` -> `/supervisor`, `qc_inspector` -> `/qc`, `inventory_manager` -> `/inventory`, `dept_head` -> `/department`, `plant_manager` -> `/plant`, `admin` -> `/admin`. `/dashboard` redirects to the authenticated user's role home.
-- Middleware (`frontend/src/middleware.ts`) enforces route access centrally using `frontend/src/lib/rbac.ts`. In real mode it calls `GET /auth/session` server-side, forwarding the incoming cookie headers; in mock mode it verifies the dev session token. Denied known routes redirect to `/forbidden`. Admin can access every authenticated route. The backend must enforce the same rules on every endpoint.
+- Middleware (`frontend/src/middleware.ts`) enforces route access centrally using `frontend/src/lib/rbac.ts`. In real mode it calls `GET /auth/session` server-side with a 3-second timeout, forwarding the incoming cookie headers; in mock mode it verifies the dev session token. On network failure or timeout it renders a 503 "Service temporarily unavailable" page (does not redirect to `/login`). Denied known routes redirect to `/forbidden`. Admin can access every authenticated route except worker self-service. The backend must enforce the same rules on every endpoint.
 - When `must_change_password = true`, login resolves to `/account?force=1`, and middleware redirects any other authenticated route to `/account?force=1` until `POST /auth/change-password` succeeds and refreshes the session flag. On success the client updates the cached session and continues to the role home.
 - Unknown paths are not auth-intercepted and fall through to the 404 page. `/dev/kit` calls `notFound()` in production once a session reaches it.
 - Login banner query values supported on `/login`: `reason=expired` and `reason=forbidden`.
@@ -59,10 +59,10 @@ This is the frontend-to-backend contract. The UI only ever calls these endpoints
 | Notes / descriptions | max 1000 chars, trimmed |
 | Resolution note | 5–500 chars, trimmed |
 | Batch code | read-only pattern `^[A-Z]{3}-\d{4}-\d{3}$` (e.g. `BTC-2412-001`); server generated |
-| Hours (`hours_worked`) | number `>= 0` and `<= 24`, at most 2 decimals |
+| Hours (`hours_worked`) | number `> 0` and `<= 24` for work logs, at most 2 decimals; net attendance shift hours must be `> 0` and `<= 24` |
 | Break duration | integer `0–480` minutes |
 | Quantities (`target_quantity`, `units_completed`, `quantity_*`, `passed_units`, `defective_units`, `unit_target`, stock) | integer `>= 0` and `<= 1,000,000`; `target_quantity` and `unit_target` `>= 1` |
-| QC units | `passed_units + defective_units <= submitted_units`; result `passed` requires `defective_units = 0`; `defect_reason` required when `defective_units > 0`; `defect_notes` required (min 5) when `defect_reason = "other"`. |
+| QC units | `passed_units + defective_units === submitted_units` exactly; result `passed` requires `passed_units >= 1` (defective units are allowed as scrap); `hold_for_rework` sends nothing to stock and allows re-inspection only when it is the latest inspection on the work log; result `rejected` requires `passed_units = 0` and is terminal; `defect_reason` required when `defective_units > 0`; `defect_notes` required (min 5) when `defect_reason = "other"`. Only the latest inspection per work log counts for the queue, receiving, order completed quantity, and analytics. |
 | Enums | only the values documented per field; unknown values rejected |
 | Clock times | `clock_out > clock_in`; shift duration minus break `> 0` and `<= 24` hours |
 | Date ranges | `date_from <= date_to`; due dates and work dates are valid `YYYY-MM-DD` |
@@ -164,7 +164,7 @@ Allowed roles: admin, dept_head. Query: `department_id`. Response: `{ "batch_cod
 Allowed roles: admin, dept_head (own department only; 403 otherwise). Request: `{ "sku_id": uuid, "department_id": uuid, "line_id": uuid, "supervisor_id": uuid, "target_quantity": integer >= 1, "due_date": "YYYY-MM-DD" }`. Validation: SKU belongs to department, line belongs to department, supervisor is active supervisor in department, due_date >= today. Server generates `order_number` and `batch_code`, sets status `pending`. Response `201`: `ProductionOrder`. Audit `order.created`.
 
 #### `GET /production-orders/{id}`
-Allowed roles: admin, dept_head (own dept), supervisor (assigned), plant_manager. Others 403 (worker only if assigned -> treat as 403 on this route per route access). Response: `ProductionOrder` with relations and `status_history`: `Array<{ status, at, by_name, note? }>` (derived from audit log). 404 if missing.
+Allowed roles: admin, dept_head (own dept), supervisor (assigned), plant_manager. Others 403 (worker only if assigned -> treat as 403 on this route per route access). Response: `ProductionOrder` with relations and `status_history`: `Array<{ status, at, by_name, note? }>` (derived from audit log, including `order.started` → `in_progress` when the first assignment is created). 404 if missing.
 
 #### `POST /production-orders/{id}/status`
 Allowed roles: admin, dept_head (own dept). Request: `{ "action": "complete" | "cancel", "reason"?: string }`. Validation: allowed transitions from `pending|in_progress` -> `completed|cancelled` (`cancelled` requires `reason` 5–500 chars; `completed` allowed only when at least one QC-passed/approved output exists and no open work in progress — server authority). Never allow edits from terminal states (409). Response: `ProductionOrder`. Audit `order.completed` / `order.cancelled` with reason.
@@ -186,7 +186,7 @@ Allowed roles: same as order detail. Query: pagination. Response: paginated `Sto
 - Mock order numbers use `PO-YYYY-NNNN` and batch codes use `<PREFIX>-<YYMM>-<NNN>` with the plant date (`Asia/Karachi`). Fabrication keeps the seeded `BTC` prefix to stay aligned with existing demo history; Assembly uses `ASM` and Packaging uses `PKG`.
 - Mock `POST /production-orders` validates the same field rules as the contract and additionally requires an active SKU/line/supervisor from the selected department. Validation failures return `422 VALIDATION_ERROR` with `field_errors`.
 - Mock `POST /production-orders/{id}/status` returns `409 CONFLICT` for terminal orders, when any `submitted` work log is awaiting review on completion, or when completion has no approved log units and no QC-passed units. Cancel reasons are trimmed to 5–500 characters and recorded in both the audit log and `status_history`.
-- `completed_quantity` on order responses sums approved work-log units; if a log has a QC inspection, only a `passed` inspection contributes its `passed_units`, and passed QC inspections not linked to an approved log also contribute. The mock seed includes an approved work log, passed QC inspection, and audit rows for completed order `503` so its detail history and nested tabs are coherent.
+- `completed_quantity` on order responses sums approved work-log units; if a log has QC inspections, only the latest inspection counts and only a `passed` result contributes its `passed_units`, and latest passed QC inspections not linked to an approved log also contribute. The mock seed includes an approved work log, passed QC inspection, and audit rows for completed order `503` so its detail history and nested tabs are coherent.
 
 ### Supervisor
 
@@ -200,7 +200,7 @@ Allowed roles: supervisor (own line), admin, dept_head (own dept). Query: `date?
 Allowed roles: supervisor (own line), admin, dept_head (own dept), plant_manager (read-only). Query: pagination, `line_id`, `status` (`assigned`|`done`|`cancelled`), `worker_id`, `production_order_id`, `sort`. Response: paginated `ProductionAssignment[]`.
 
 #### `POST /assignments`
-Allowed roles: supervisor (own line only), admin. Request: `{ "production_order_id": uuid, "worker_id": uuid, "unit_target": integer >= 1, "notes"?: string }`. Server derives line from worker/session. Validation: order belongs to line and is not terminal, worker active on line, `unit_target <= remaining order target` at server discretion (409 if exceeds), notes max 1000. Response `201`: `ProductionAssignment`. Audit `assignment.created`.
+Allowed roles: supervisor (own line only), admin. Request: `{ "production_order_id": uuid, "worker_id": uuid, "unit_target": integer >= 1, "notes"?: string }`. Server derives line from worker/session. Validation: order belongs to line and is not terminal, worker active on line, `unit_target <= remaining order target` at server discretion (409 if exceeds), notes max 1000. When the first assignment is created for a pending order, the order status is set to `in_progress` and audit `order.started` is written. Response `201`: `ProductionAssignment`. Audit `assignment.created`.
 
 #### `GET /work-logs`
 Allowed roles: supervisor (own line; default queue `status=submitted` when provided), admin, qc_inspector (read-only approved logs queue through `/qc/queue`), plant_manager (read-only analytics). Query: pagination, `status` (`submitted`|`approved`|`rejected`), `line_id`, `worker_id`, `batch`, `date_from`, `date_to`, `search`, `sort`. Response: paginated `WorkLog[]`. Used by review queue.
@@ -215,22 +215,22 @@ Allowed roles: supervisor (own line), admin. Request: `{ "reason": string }` min
 Allowed roles: worker (own only). Query: `status?` (`assigned`|`done`|`cancelled`), pagination. Response: paginated `ProductionAssignment[]` with order/sku/batch details. Server scopes to session user.
 
 #### `PATCH /worker/tasks/{id}/complete`
-Allowed roles: worker (own assignment). Request: none. Validation: assignment belongs to caller and status `assigned` (409 otherwise). Response: `ProductionAssignment` with `status: done`, `completed_at` set. Audit `assignment.completed`.
+Allowed roles: worker (own assignment only). Request: none. Validation: assignment belongs to caller and status `assigned` (409 otherwise); requires at least one submitted or approved work log for that assignment (409 "Submit your output first"). Response: `ProductionAssignment` with `status: done`, `completed_at` set. Audit `assignment.completed`.
 
 #### `GET /worker/shift`
 Allowed roles: worker (own only). Query: `date?` (default today). Response: `{ "work_date": string, "shift": "morning"|"evening"|"night"|null, "clocked_in": boolean, "clock_in": string | null, "clock_out": string | null, "elapsed_minutes": number, "line_name": string | null }`. Used on `/worker` and `/worker/hours`.
 
 #### `POST /attendance/clock-in`
-Allowed roles: worker. Request: none (server timestamp). Validation: no open attendance record for today (409). Response `201`: `AttendanceRecord`. Audit `attendance.clocked_in`.
+Allowed roles: worker. Request: none (server timestamp). Validation: no open attendance record exists for the user (409, regardless of date — supports night shifts). Response `201`: `AttendanceRecord`. Audit `attendance.clocked_in`.
 
 #### `POST /attendance/clock-out`
-Allowed roles: worker. Request: `{ "break_minutes"?: integer 0–480 }` default 0. Validation: open clock-in exists. Server sets clock_out, duration <=24h. Response: `AttendanceRecord`. Audit `attendance.clocked_out`.
+Allowed roles: worker. Request: `{ "break_minutes"?: integer 0–480 }` default 0. Validation: open clock-in exists (found regardless of work_date for night shifts). Server sets clock_out, caps shift at 16 hours (stores 16h and adds note "Auto-capped at 16h; verify" if exceeded). Response: `AttendanceRecord`. Audit `attendance.clocked_out`.
 
 #### `GET /attendance/me`
 Allowed roles: worker (own only). Query: `date_from`, `date_to`, pagination, `sort`. Response: paginated `AttendanceRecord[]` plus `summary: { total_hours: number }` when requested — contract returns paginated items; client sums current page or requests `include_summary=true`. Define: optional `include_summary=true` response adds top-level `summary: { total_hours, total_break_minutes }`.
 
 #### `POST /attendance/me/manual`
-Allowed roles: worker. Request: `{ "work_date": "YYYY-MM-DD", "clock_in": ISO UTC, "clock_out": ISO UTC, "break_minutes": integer 0–480, "notes"?: string }`. Validation: clock_out > clock_in, duration-break > 0 and <= 24h, work_date not in future, no overlapping record. Response `201`: `AttendanceRecord` (`source: manual`, pending supervisor visibility per org policy — server stores as manual). Audit `attendance.manual_logged`.
+Allowed roles: worker. Request: `{ "work_date": "YYYY-MM-DD", "clock_in": ISO UTC, "clock_out": ISO UTC, "break_minutes": integer 0–480, "notes"?: string }`. Validation: clock_out > clock_in, duration-break > 0 and <= 24h, work_date within last 7 days and not in future, no overlapping record. Response `201`: `AttendanceRecord` (`source: manual`, pending supervisor visibility per org policy — server stores as manual). Audit `attendance.manual_logged`.
 
 #### `GET /material-requests`
 Allowed roles: supervisor (own line), inventory_manager (all), admin, dept_head (own dept), plant_manager (read-only). Query: pagination, `status` (`requested`|`approved`|`issued`|`rejected`), `production_order_id`, `date_from`, `date_to`, `sort`. Response: paginated `MaterialRequest[]`. Used by supervisor requests and inventory requests.
@@ -253,7 +253,7 @@ Allowed roles: supervisor (own line), dept_head (own dept), admin. Request: `{ "
 ### Worker output logs
 
 #### `POST /work-logs`
-Allowed roles: worker, admin (on behalf not supported; worker only in UI). Request: `{ "production_order_id": uuid, "sku_id": uuid, "batch_code": string, "target_quantity": integer >= 1, "units_completed": integer >= 0, "hours_worked"?: number 0–24, "work_date"?: "YYYY-MM-DD", "notes"?: string (<=1000) }`. Validation: batch/order must exist and be non-terminal and assigned to caller (or on caller's line); sku matches order sku; `units_completed <= target_quantity` (server may allow small overage? contract: `units_completed <= 1,000,000` and target matches assignment/order; keep rule: units_completed <= target_quantity for the submission target); hours optional derived from attendance if omitted (<=24). Server sets worker, line, status `submitted`, submitted_at. Response `201`: `WorkLog`. Audit `work_log.submitted`. UI prevents double submit while pending.
+Allowed roles: worker only (admin removed from worker self-service). Request: `{ "production_order_id": uuid, "sku_id": uuid, "batch_code": string, "units_completed": integer >= 1, "hours_worked": number > 0 <= 24, "work_date"?: "YYYY-MM-DD", "notes"?: string (<=1000) }`. Validation: batch/order must exist and be non-terminal and assigned to caller; sku matches order sku; `target_quantity` derived from assignment `unit_target` (not sent by client); `hours_worked` required and must not exceed net attendance hours for that work_date when an attendance record exists (409 otherwise); cumulative non-rejected units for the order must not exceed order target (409); `work_date` must be today or up to 3 days back, never in future; one non-rejected log per assignment per work_date (409 on duplicates). Server sets worker, line, status `submitted`, submitted_at. Response `201`: `WorkLog`. Audit `work_log.submitted`. UI prevents double submit while pending.
 
 #### `GET /worker/submissions`
 Allowed roles: worker (own only). Query: pagination, `status` (`submitted`|`approved`|`rejected`), `date_from`, `date_to`, `sort`. Response: paginated `WorkLog[]` including `rejection_reason` and `qc_result` (`passed`|`hold_for_rework`|`rejected`|null) so UI can show Pending Supervisor Review / QC Passed / Rejected. Server scopes to session user.
@@ -261,25 +261,25 @@ Allowed roles: worker (own only). Query: pagination, `status` (`submitted`|`appr
 ### Quality control
 
 #### `GET /qc/summary`
-Allowed roles: qc_inspector, admin, plant_manager (read-only). Query: `date?` (default today). Response: `{ "awaiting_inspection": number, "pass_rate_today": number | null, "defects_today": number, "inspected_today": number }` (`pass_rate_today` null when no inspections today). Used by `/qc`.
+Allowed roles: qc_inspector, admin, plant_manager (read-only). Query: `date?` (default today). Response: `{ "awaiting_inspection": number, "pass_rate_today": number | null, "defects_today": number, "inspected_today": number }` (`pass_rate_today` null when no inspections today). Counts only the latest inspection per work log. Used by `/qc`.
 
 #### `GET /qc/queue`
-Allowed roles: qc_inspector, admin, plant_manager (read-only). Query: pagination, `search` (batch/SKU), `sort`. Response: paginated `{ "items": Array<{ work_log_id, production_order_id, batch_code, sku_id, sku_name, worker_name, line_name, approved_units, approved_at, target_quantity }>, ...pagination }` — supervisor-approved work logs not yet inspected. Used by `/qc`.
+Allowed roles: qc_inspector, admin, plant_manager (read-only). Query: pagination, `search` (batch/SKU), `sort`. Response: paginated `{ "items": Array<{ work_log_id, production_order_id, batch_code, sku_id, sku_name, worker_name, line_name, approved_units, approved_at, target_quantity, is_reinspection }>, ...pagination }` — supervisor-approved work logs eligible for inspection. Eligible means: no inspection exists OR the latest inspection is `hold_for_rework` (re-inspection allowed). `is_reinspection` is true when the latest inspection is `hold_for_rework`. Used by `/qc`.
 
 #### `GET /qc/queue/{logId}`
-Allowed roles: qc_inspector, admin. Response: `{ "work_log": WorkLog, "order": ProductionOrder, "sku": ProductSku, "already_inspected": boolean, "inspection"?: QcInspection }`. 404 if log missing, 409 if not approved/not eligible. Used by `/qc/inspect/[logId]`.
+Allowed roles: qc_inspector, admin. Response: `{ "work_log": WorkLog, "order": ProductionOrder, "sku": ProductSku, "already_inspected": boolean, "inspection"?: QcInspection, "is_reinspection": boolean }`. `already_inspected` is true when the latest inspection is not `hold_for_rework`. 404 if log missing, 409 if not approved/not eligible. Used by `/qc/inspect/[logId]`.
 
 #### `POST /qc/inspections`
-Allowed roles: qc_inspector, admin. Request: `{ "work_log_id": uuid, "passed_units": integer >= 0, "defective_units": integer >= 0, "defect_reason"?: "dimensional"|"surface_finish"|"assembly"|"material"|"packaging"|"other" (required when defective_units > 0), "defect_notes"?: string (<=500; required when defect_reason = "other"), "result": "passed"|"hold_for_rework"|"rejected", "confirm"?: boolean }`. Validation: `passed_units + defective_units <= submitted_units` (submitted_units = approved work log units), one inspection per work log (409), enums only, result `passed` requires `defective_units = 0`, defect_reason required if defective_units > 0, defect_notes min 5 when reason `other`. Server sets inspector from session, `inspected_at` UTC. QC-passed units become available in inventory receiving queue. Response `201`: `QcInspection`. Audit `qc.inspected`. UI shows confirmation before saving; never optimistic.
+Allowed roles: qc_inspector, admin. Request: `{ "work_log_id": uuid, "passed_units": integer >= 0, "defective_units": integer >= 0, "defect_reason"?: "dimensional"|"surface_finish"|"assembly"|"material"|"packaging"|"other" (required when defective_units > 0), "defect_notes"?: string (<=500; required when defect_reason = "other"), "result": "passed"|"hold_for_rework"|"rejected", "confirm"?: boolean }`. Validation: `passed_units + defective_units === submitted_units` exactly (submitted_units = approved work log units), one inspection per work log unless latest is `hold_for_rework` (re-inspection allowed), enums only, result `passed` requires `passed_units >= 1` and defective units are allowed as scrap, result `rejected` requires `passed_units = 0` (terminal), defect_reason required if defective_units > 0, defect_notes min 5 when reason `other`. Server sets inspector from session, `inspected_at` UTC. Only the latest inspection per work log counts for queue, receiving, order completed quantity, and analytics. QC-passed units become available in inventory receiving queue. Response `201`: `QcInspection`. Audit `qc.inspected`. UI shows confirmation before saving; never optimistic.
 
 #### `GET /qc/inspections`
-Allowed roles: qc_inspector, admin, plant_manager, dept_head (own dept), supervisor (own line), inventory_manager (passed batches). Query: pagination, `date_from`, `date_to`, `batch`, `inspector_id`, `result` (`passed`|`hold_for_rework`|`rejected`), `sort`. Response: paginated `QcInspection[]` with relations. Used by `/qc/history` and order detail.
+Allowed roles: qc_inspector, admin, plant_manager, dept_head (own dept), supervisor (own line), inventory_manager (passed batches). Query: pagination, `date_from`, `date_to`, `batch`, `inspector_id`, `result` (`passed`|`hold_for_rework`|`rejected`), `sort`. Response: paginated `QcInspection[]` with relations including `is_latest` (false for a prior `hold_for_rework` superseded by a newer inspection on the same work log). Used by `/qc/history` (superseded rows are labelled) and order detail.
 
 #### `GET /qc/defect-trend`
-Allowed roles: qc_inspector, admin, plant_manager, dept_head (own dept), supervisor (own line). Query: `date_from`, `date_to`, `department_id?`, `line_id?`, `group_by` (`day`|`week`, default `day`). Response: `{ "items": Array<{ "date": "YYYY-MM-DD", "defective_units": integer, "inspected_units": integer, "defect_rate": number }> }`. Used by QC, supervisor? (plant/department dashboards use `/analytics/defect-trend`; QC uses `/qc/defect-trend`).
+Allowed roles: qc_inspector, admin, plant_manager, dept_head (own dept), supervisor (own line). Query: `date_from`, `date_to`, `department_id?`, `line_id?`, `group_by` (`day`|`week`, default `day`). Response: `{ "items": Array<{ "date": "YYYY-MM-DD", "defective_units": integer, "inspected_units": integer, "defect_rate": number }> }` computed from only the latest inspection per work log. Used by QC, supervisor? (plant/department dashboards use `/analytics/defect-trend`; QC uses `/qc/defect-trend`).
 
 #### `GET /qc/top-defects`
-Allowed roles: qc_inspector, admin, plant_manager, dept_head (own dept). Query: `date_from`, `date_to`, `limit` (default 5, max 20). Response: `{ "items": Array<{ "defect_reason": string, "defective_units": integer, "inspection_count": integer }> }` sorted desc. Used by `/qc` and `/qc/history`.
+Allowed roles: qc_inspector, admin, plant_manager, dept_head (own dept). Query: `date_from`, `date_to`, `limit` (default 5, max 20). Response: `{ "items": Array<{ "defect_reason": string, "defective_units": integer, "inspection_count": integer }> }` sorted desc, computed from only the latest inspection per work log. Used by `/qc` and `/qc/history`.
 
 ### Inventory
 
@@ -293,7 +293,7 @@ Allowed roles: inventory_manager, admin, plant_manager (read-only), supervisor (
 Allowed roles: inventory_manager, admin. Request: `{ "quantity": integer >= 1, "reference"?: string (<=60), "notes"?: string (<=500) }`. Validation: item must be `raw_material` (finished goods go through receiving queue), quantity bounds. Server atomically increments `quantity_on_hand` and writes a `stock_movements` row (`in`, reference_type `receiving`? use `adjustment`/`receiving` — contract: `reference_type: "receiving"` with `reference_id: null` and notes recording supply reference). Response: `{ "item": InventoryItem, "movement": StockMovement }`. Audit `inventory.received_supply`. UI confirmation not required (not high-impact).
 
 #### `GET /inventory/receiving-queue`
-Allowed roles: inventory_manager, admin. Query: pagination, `search` (batch/SKU), `date_from`, `date_to`, `sort`. Response: paginated `{ "items": Array<{ qc_inspection_id, work_log_id, production_order_id, batch_code, sku_id, sku_name, passed_units, inspected_at, inspector_name }>, ...pagination }` of QC `passed` inspections with `received_into_stock = false`. Used by `/inventory/requests`.
+Allowed roles: inventory_manager, admin. Query: pagination, `search` (batch/SKU), `date_from`, `date_to`, `sort`. Response: paginated `{ "items": Array<{ qc_inspection_id, work_log_id, production_order_id, batch_code, sku_id, sku_name, passed_units, inspected_at, inspector_name }>, ...pagination }` of QC `passed` inspections with `received_into_stock = false` that are the latest inspection for their work log (superseded holds never appear). Used by `/inventory/requests`.
 
 #### `POST /inventory/receiving`
 Allowed roles: inventory_manager, admin. Request: `{ "qc_inspection_id": uuid, "quantity_received"?: integer >= 0, "location"?: string (<=80), "notes"?: string (<=500) }` (defaults to `passed_units`; must be `== passed_units` per contract unless partial receipt is explicitly allowed — contract: must equal `passed_units`). Validation: inspection exists, result `passed`, not already received (409), quantity equals passed_units. Server increments/creates finished-goods `inventory_items` row for the SKU, creates `stock_movements` (`in`, reference_type `receiving`, reference_id inspection id, batch_code), marks `received_into_stock = true`. Response `201`: `{ "item": InventoryItem, "movement": StockMovement }`. Audit `inventory.received_finished_goods`.

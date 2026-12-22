@@ -22,18 +22,14 @@ export function ErrorState({
       role="alert"
       className={cn(
         "mx-auto flex max-w-md flex-col items-center px-4 py-10 text-center",
-        className
+        className,
       )}
     >
       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#C2331A]/10 text-[#C2331A]">
         <AlertTriangle className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
       </span>
-      <h3 className="mt-4 text-base font-normal tracking-[-0.01em] text-[#1A1A1A]">
-        {title}
-      </h3>
-      <p className="mt-1.5 text-sm font-light leading-relaxed text-[#666157]">
-        {description}
-      </p>
+      <h3 className="mt-4 text-base font-normal tracking-[-0.01em] text-[#1A1A1A]">{title}</h3>
+      <p className="mt-1.5 text-sm font-light leading-relaxed text-[#666157]">{description}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" className="mt-5" onClick={onRetry}>
           <RotateCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />

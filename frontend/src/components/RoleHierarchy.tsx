@@ -6,8 +6,7 @@ import { Reveal } from "./Reveal";
 
 export function RoleHierarchy() {
   const [selectedLevel, setSelectedLevel] = useState<number>(7);
-  const selectedRole =
-    ROLE_HIERARCHY.find((r) => r.level === selectedLevel) ?? ROLE_HIERARCHY[6];
+  const selectedRole = ROLE_HIERARCHY.find((r) => r.level === selectedLevel) ?? ROLE_HIERARCHY[6];
 
   return (
     <section
@@ -24,8 +23,8 @@ export function RoleHierarchy() {
             Seven roles. One chain of command.
           </h2>
           <p className="mt-4 text-base font-light leading-relaxed text-[#666157]">
-            Each role sees and does only what its job needs. Permissions are
-            enforced on the server, not just hidden in the interface.
+            Each role sees and does only what its job needs. Permissions are enforced on the server,
+            not just hidden in the interface.
           </p>
         </Reveal>
 
@@ -68,16 +67,11 @@ export function RoleHierarchy() {
 
           {/* Permission detail glass card */}
           <div className="lg:sticky lg:top-28">
-            <div
-              role="tabpanel"
-              className="glass-card rounded-3xl p-7 sm:p-9"
-            >
+            <div role="tabpanel" className="glass-card rounded-3xl p-7 sm:p-9">
               <h3 className="text-2xl font-light tracking-[-0.02em] text-[#1A1A1A] sm:text-3xl">
                 {selectedRole.title}
               </h3>
-              <p className="mt-2 text-sm font-light text-[#666157]">
-                {selectedRole.description}
-              </p>
+              <p className="mt-2 text-sm font-light text-[#666157]">{selectedRole.description}</p>
 
               <ul className="mt-7 space-y-3.5 border-t border-[#1A1A1A]/10 pt-6">
                 {selectedRole.permissions.map((perm) => (

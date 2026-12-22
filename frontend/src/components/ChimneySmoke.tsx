@@ -240,7 +240,7 @@ function SingleStackPlume({
         tint: 0.5,
         backlight: 0.3,
       })),
-    [count]
+    [count],
   );
 
   useEffect(() => {
@@ -266,9 +266,7 @@ function SingleStackPlume({
 
     for (let i = 0; i < count; i++) {
       const p = puffs[i];
-      const u = reducedMotion
-        ? p.phase * 0.68
-        : ((t * stack.speed) / p.lifetime + p.phase) % 1;
+      const u = reducedMotion ? p.phase * 0.68 : ((t * stack.speed) / p.lifetime + p.phase) % 1;
 
       // Vertical rise
       const riseCurve = Math.pow(u, 0.84);
@@ -276,13 +274,11 @@ function SingleStackPlume({
 
       // Gentle S-curve wobble + distinct upper-left wind drift so the 3 plumes stay separate
       const curlWave = Math.sin(
-        u * Math.PI * 2 * p.wobbleFreq + p.wobblePhase + (reducedMotion ? 0 : t * 0.6)
+        u * Math.PI * 2 * p.wobbleFreq + p.wobblePhase + (reducedMotion ? 0 : t * 0.6),
       );
       const driftCurve = Math.pow(u, 1.12);
       const driftX =
-        -driftCurve * 1.18 +
-        curlWave * p.wobbleAmp * (0.18 + u * 0.85) +
-        p.driftJitterX * u;
+        -driftCurve * 1.18 + curlWave * p.wobbleAmp * (0.18 + u * 0.85) + p.driftJitterX * u;
       const driftZ =
         -driftCurve * 0.86 +
         Math.cos(u * Math.PI * 1.65 + p.wobblePhase) * p.wobbleAmp * 0.45 * u +
@@ -309,11 +305,7 @@ function SingleStackPlume({
       // Calibrated so 80 overlapping puffs render clearly at first glance (~0.5–0.6 core opacity at base)
       const countScale = Math.sqrt(40 / Math.max(24, count));
       const opacity =
-        alphaCurve *
-        p.baseOpacity *
-        (0.32 + 0.46 * countScale) *
-        ramp *
-        (reducedMotion ? 0.55 : 1);
+        alphaCurve * p.baseOpacity * (0.32 + 0.46 * countScale) * ramp * (reducedMotion ? 0.55 : 1);
 
       tempPos.set(x, wy, z);
       const depth = tempPos.dot(camDir);
@@ -381,11 +373,7 @@ function SingleStackPlume({
   );
 }
 
-export function ChimneySmoke({
-  stacks,
-  particlesPerStack,
-  reducedMotion,
-}: ChimneySmokeProps) {
+export function ChimneySmoke({ stacks, particlesPerStack, reducedMotion }: ChimneySmokeProps) {
   const texture = useMemo(() => createNoiseSmokeTexture(192), []);
 
   useEffect(() => {

@@ -15,11 +15,12 @@ interface BrandLogoProps {
   className?: string;
 }
 
-const MARK_DIMENSIONS: Record<BrandLogoSize, { width: number; height: number; className: string }> = {
-  sm: { width: 20, height: 16, className: "h-4 w-5" },
-  md: { width: 24, height: 18, className: "h-[18px] w-6" },
-  lg: { width: 30, height: 23, className: "h-[23px] w-[30px]" },
-};
+const MARK_DIMENSIONS: Record<BrandLogoSize, { width: number; height: number; className: string }> =
+  {
+    sm: { width: 20, height: 16, className: "h-4 w-5" },
+    md: { width: 24, height: 18, className: "h-[18px] w-6" },
+    lg: { width: 30, height: 23, className: "h-[23px] w-[30px]" },
+  };
 
 const TEXT_CLASSES: Record<BrandLogoSize, string> = {
   sm: "text-base font-normal tracking-[-0.02em]",
@@ -53,7 +54,12 @@ export function BrandLogo({
       priority
       className={cn(
         "w-auto object-contain",
-        variant === "full" ? mark.className.replace("w-5", "w-auto").replace("w-6", "w-auto").replace("w-[30px]", "w-auto") : mark.className
+        variant === "full"
+          ? mark.className
+              .replace("w-5", "w-auto")
+              .replace("w-6", "w-auto")
+              .replace("w-[30px]", "w-auto")
+          : mark.className,
       )}
     />
   ) : (
@@ -66,35 +72,18 @@ export function BrandLogo({
         aria-hidden="true"
         className="shrink-0"
       >
-        <path
-          d="M5.4 16.5L8.6 1.5"
-          stroke="#FF4B1F"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-        <path
-          d="M11.1 16.5L14.3 1.5"
-          stroke="#FF4B1F"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-        <path
-          d="M16.8 16.5L20 1.5"
-          stroke="#FF4B1F"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
+        <path d="M5.4 16.5L8.6 1.5" stroke="#FF4B1F" strokeWidth="2.8" strokeLinecap="round" />
+        <path d="M11.1 16.5L14.3 1.5" stroke="#FF4B1F" strokeWidth="2.8" strokeLinecap="round" />
+        <path d="M16.8 16.5L20 1.5" stroke="#FF4B1F" strokeWidth="2.8" strokeLinecap="round" />
       </svg>
-      {variant === "full" && (
-        <span className={cn(TEXT_CLASSES[size], toneClass)}>FactoryOS</span>
-      )}
+      {variant === "full" && <span className={cn(TEXT_CLASSES[size], toneClass)}>FactoryOS</span>}
     </>
   );
 
   const classes = cn(
     "focus-ring inline-flex shrink-0 items-center gap-2.5 rounded-full transition-opacity hover:opacity-80",
     toneClass,
-    className
+    className,
   );
 
   if (!href) {
@@ -106,7 +95,11 @@ export function BrandLogo({
   }
 
   return (
-    <Link href={href} className={classes} aria-label={variant === "mark" ? "FactoryOS home" : undefined}>
+    <Link
+      href={href}
+      className={classes}
+      aria-label={variant === "mark" ? "FactoryOS home" : undefined}
+    >
       {content}
     </Link>
   );

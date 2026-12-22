@@ -10,8 +10,7 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-interface SelectProps
-  extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "children"> {
+interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "children"> {
   label?: string;
   hideLabel?: boolean;
   error?: string;
@@ -37,7 +36,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     required,
     ...rest
   },
-  ref
+  ref,
 ) {
   const hasError = Boolean(error) || invalid;
   const select = (
@@ -51,7 +50,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         className={cn(
           "focus-ring w-full appearance-none rounded-2xl border border-white/85 bg-white/75 px-4 py-2.5 pr-10 text-sm text-[#1A1A1A] transition-colors disabled:cursor-not-allowed disabled:opacity-60",
           hasError && "border-[#C2331A]/60 bg-[#C2331A]/[0.04]",
-          className
+          className,
         )}
         {...rest}
       >
@@ -84,12 +83,19 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         </label>
         {select}
         {hint && !error && (
-          <p id={id ? `${id}-hint` : undefined} className="mt-1.5 text-xs font-light text-[#666157]">
+          <p
+            id={id ? `${id}-hint` : undefined}
+            className="mt-1.5 text-xs font-light text-[#666157]"
+          >
             {hint}
           </p>
         )}
         {error && (
-          <p id={id ? `${id}-error` : undefined} role="alert" className="mt-1.5 text-xs text-[#C2331A]">
+          <p
+            id={id ? `${id}-error` : undefined}
+            role="alert"
+            className="mt-1.5 text-xs text-[#C2331A]"
+          >
             {error}
           </p>
         )}

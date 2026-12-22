@@ -32,7 +32,7 @@ export function UserAvatar({ name, size = "md", className }: UserAvatarProps) {
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-full bg-[#1A1A1A] font-medium text-[#F7F4ED]",
         SIZE_CLASSES[size],
-        className
+        className,
       )}
     >
       {getInitials(name)}

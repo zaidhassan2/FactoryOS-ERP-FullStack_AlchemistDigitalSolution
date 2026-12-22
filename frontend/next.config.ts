@@ -9,17 +9,18 @@ if (
   );
 }
 
-function getApiOrigin(): string {
-  const raw = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-  try {
-    return new URL(raw).origin;
-  } catch {
-    return "http://localhost:4000";
-  }
+if (
+  process.env.NODE_ENV === "production" &&
+  process.env.NEXT_PUBLIC_USE_MOCKS !== "true" &&
+  !process.env.BACKEND_URL
+) {
+  throw new Error(
+    "BACKEND_URL is required for production builds when mocks are disabled. Set it to your backend origin (e.g. https://api.example.com)."
+  );
 }
 
 const isDev = process.env.NODE_ENV !== "production";
-const apiOrigin = getApiOrigin();
+const backendUrl = process.env.BACKEND_URL ?? "http://localhost:4000";
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -27,7 +28,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
-  `connect-src 'self' ${apiOrigin} https://fonts.googleapis.com https://fonts.gstatic.com${isDev ? " ws: wss:" : ""}`,
+  "connect-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -48,6 +49,14 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   transpilePackages: ["three"],
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${backendUrl}/:path*`,
+      },
+    ];
+  },
   async headers() {
     return [
       {

@@ -14,18 +14,85 @@ import { formatDateTime } from "@/lib/utils";
 import type { QcQueueItem } from "@/types/api";
 
 const queueColumns: DataTableColumn<QcQueueItem>[] = [
-  { key: "batch", header: "Batch", render: (row) => <div><p className="font-normal">{row.batch_code}</p><p className="text-xs text-[#666157]">{row.sku_name}</p></div> },
-  { key: "worker", header: "Worker", render: (row) => <span className="font-normal">{row.worker_name}</span> },
-  { key: "line", header: "Line", render: (row) => <span className="text-xs">{row.line_name}</span> },
-  { key: "units", header: "Approved units", render: (row) => <span className="tabular-nums">{row.approved_units} / {row.target_quantity}</span> },
-  { key: "approved", header: "Approved", render: (row) => <span className="text-xs">{formatDateTime(row.approved_at)}</span> },
-  { key: "action", header: "", align: "right", render: (row) => <Link href={`/qc/inspect/${row.work_log_id}`} className="focus-ring rounded-full text-sm text-[#1A1A1A] underline underline-offset-4">Inspect</Link> },
+  {
+    key: "batch",
+    header: "Batch",
+    render: (row) => (
+      <div>
+        <p className="font-normal">{row.batch_code}</p>
+        <p className="text-xs text-[#666157]">{row.sku_name}</p>
+      </div>
+    ),
+  },
+  {
+    key: "worker",
+    header: "Worker",
+    render: (row) => <span className="font-normal">{row.worker_name}</span>,
+  },
+  {
+    key: "line",
+    header: "Line",
+    render: (row) => <span className="text-xs">{row.line_name}</span>,
+  },
+  {
+    key: "units",
+    header: "Approved units",
+    render: (row) => (
+      <span className="tabular-nums">
+        {row.approved_units} / {row.target_quantity}
+      </span>
+    ),
+  },
+  {
+    key: "approved",
+    header: "Approved",
+    render: (row) => <span className="text-xs">{formatDateTime(row.approved_at)}</span>,
+  },
+  {
+    key: "reinspection",
+    header: "",
+    render: (row) =>
+      row.is_reinspection ? (
+        <span className="rounded-full bg-[#F5B82E]/20 px-2 py-0.5 text-xs font-medium text-[#1A1A1A]">
+          Re-inspection
+        </span>
+      ) : null,
+  },
+  {
+    key: "action",
+    header: "",
+    align: "right",
+    render: (row) => (
+      <Link
+        href={`/qc/inspect/${row.work_log_id}`}
+        className="focus-ring rounded-full text-sm text-[#1A1A1A] underline underline-offset-4"
+      >
+        Inspect
+      </Link>
+    ),
+  },
 ];
 
-const defectColumns: DataTableColumn<{ defect_reason: string; defective_units: number; inspection_count: number }>[] = [
-  { key: "reason", header: "Defect reason", render: (row) => <span className="font-normal">{row.defect_reason.replace(/_/g, " ")}</span> },
-  { key: "units", header: "Defective units", render: (row) => <span className="tabular-nums">{row.defective_units}</span> },
-  { key: "count", header: "Inspections", render: (row) => <span className="tabular-nums">{row.inspection_count}</span> },
+const defectColumns: DataTableColumn<{
+  defect_reason: string;
+  defective_units: number;
+  inspection_count: number;
+}>[] = [
+  {
+    key: "reason",
+    header: "Defect reason",
+    render: (row) => <span className="font-normal">{row.defect_reason.replace(/_/g, " ")}</span>,
+  },
+  {
+    key: "units",
+    header: "Defective units",
+    render: (row) => <span className="tabular-nums">{row.defective_units}</span>,
+  },
+  {
+    key: "count",
+    header: "Inspections",
+    render: (row) => <span className="tabular-nums">{row.inspection_count}</span>,
+  },
 ];
 
 export function QcDashboard() {
@@ -33,20 +100,29 @@ export function QcDashboard() {
 
   const summaryQuery = useQcSummary(today);
   const queueQuery = useQcQueue({ page: 1, page_size: 10 });
-  const defectTrendQuery = useQcDefectTrend({ date_from: today, date_to: today, group_by: "day" });
+  const defectTrendQuery = useQcDefectTrend({
+    date_from: today,
+    date_to: today,
+    group_by: "day",
+  });
   const topDefectsQuery = useQcTopDefects({ limit: 5 });
 
   if (summaryQuery.isLoading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="QC dashboard" description="Inspection queue, results, and defect trends." />
+        <PageHeader
+          title="QC dashboard"
+          description="Inspection queue, results, and defect trends."
+        />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Awaiting inspection" value="—" loading />
           <StatCard label="Pass rate today" value="—" loading />
           <StatCard label="Defects today" value="—" loading />
           <StatCard label="Inspected today" value="—" loading />
         </div>
-        <ChartCard title="Defect trend" loading><span /></ChartCard>
+        <ChartCard title="Defect trend" loading>
+          <span />
+        </ChartCard>
       </div>
     );
   }
@@ -54,7 +130,10 @@ export function QcDashboard() {
   if (summaryQuery.error) {
     return (
       <div className="glass-card rounded-3xl p-8">
-        <ErrorState description="Unable to load QC summary." onRetry={() => void summaryQuery.refetch()} />
+        <ErrorState
+          description="Unable to load QC summary."
+          onRetry={() => void summaryQuery.refetch()}
+        />
       </div>
     );
   }
@@ -65,7 +144,10 @@ export function QcDashboard() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="QC dashboard" description="Inspection queue, results, and defect trends." />
+      <PageHeader
+        title="QC dashboard"
+        description="Inspection queue, results, and defect trends."
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
@@ -76,7 +158,11 @@ export function QcDashboard() {
         />
         <StatCard
           label="Pass rate today"
-          value={summary?.pass_rate_today !== null && summary?.pass_rate_today !== undefined ? `${(summary.pass_rate_today * 100).toFixed(1)}%` : "—"}
+          value={
+            summary?.pass_rate_today !== null && summary?.pass_rate_today !== undefined
+              ? `${(summary.pass_rate_today * 100).toFixed(1)}%`
+              : "—"
+          }
           hint="Passed inspections today"
           icon={TrendingUp}
         />

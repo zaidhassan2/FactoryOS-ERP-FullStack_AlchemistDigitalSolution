@@ -58,26 +58,22 @@ export interface QcInspectionListQuery extends NestedListQuery {
 
 export const ordersService = {
   list(params: OrderListQuery = {}): Promise<Paginated<ProductionOrderWithRelations>> {
-    return apiRequest<Paginated<ProductionOrderWithRelations>>(
-      "GET",
-      ENDPOINTS.orders.list,
-      {
-        query: {
-          page: params.page,
-          page_size: params.page_size,
-          status: params.status,
-          department_id: params.department_id,
-          line_id: params.line_id,
-          batch: params.batch,
-          search: params.search,
-          date_from: params.date_from,
-          date_to: params.date_to,
-          date_field: params.date_field,
-          sort: params.sort,
-          order: params.order,
-        },
-      }
-    );
+    return apiRequest<Paginated<ProductionOrderWithRelations>>("GET", ENDPOINTS.orders.list, {
+      query: {
+        page: params.page,
+        page_size: params.page_size,
+        status: params.status,
+        department_id: params.department_id,
+        line_id: params.line_id,
+        batch: params.batch,
+        search: params.search,
+        date_from: params.date_from,
+        date_to: params.date_to,
+        date_field: params.date_field,
+        sort: params.sort,
+        order: params.order,
+      },
+    });
   },
 
   detail(id: string): Promise<ProductionOrderDetail> {
@@ -85,54 +81,39 @@ export const ordersService = {
   },
 
   batchPreview(departmentId: string): Promise<BatchPreviewResponse> {
-    return apiRequest<BatchPreviewResponse>(
-      "GET",
-      ENDPOINTS.orders.batchPreview,
-      {
-        query: { department_id: departmentId },
-      }
-    );
+    return apiRequest<BatchPreviewResponse>("GET", ENDPOINTS.orders.batchPreview, {
+      query: { department_id: departmentId },
+    });
   },
 
   create(payload: CreateOrderRequest): Promise<ProductionOrderWithRelations> {
-    return apiRequest<ProductionOrderWithRelations>(
-      "POST",
-      ENDPOINTS.orders.create,
-      { body: payload }
-    );
+    return apiRequest<ProductionOrderWithRelations>("POST", ENDPOINTS.orders.create, {
+      body: payload,
+    });
   },
 
   updateStatus(
     id: string,
-    payload: UpdateOrderStatusRequest
+    payload: UpdateOrderStatusRequest,
   ): Promise<ProductionOrderWithRelations> {
-    return apiRequest<ProductionOrderWithRelations>(
-      "POST",
-      ENDPOINTS.orders.status(id),
-      { body: payload }
-    );
+    return apiRequest<ProductionOrderWithRelations>("POST", ENDPOINTS.orders.status(id), {
+      body: payload,
+    });
   },
 
-  workLogs(
-    id: string,
-    params: WorkLogListQuery = {}
-  ): Promise<Paginated<WorkLogWithRelations>> {
-    return apiRequest<Paginated<WorkLogWithRelations>>(
-      "GET",
-      ENDPOINTS.orders.workLogs(id),
-      {
-        query: {
-          page: params.page,
-          page_size: params.page_size,
-          status: params.status,
-        },
-      }
-    );
+  workLogs(id: string, params: WorkLogListQuery = {}): Promise<Paginated<WorkLogWithRelations>> {
+    return apiRequest<Paginated<WorkLogWithRelations>>("GET", ENDPOINTS.orders.workLogs(id), {
+      query: {
+        page: params.page,
+        page_size: params.page_size,
+        status: params.status,
+      },
+    });
   },
 
   materialRequests(
     id: string,
-    params: MaterialRequestListQuery = {}
+    params: MaterialRequestListQuery = {},
   ): Promise<Paginated<MaterialRequestWithRelations>> {
     return apiRequest<Paginated<MaterialRequestWithRelations>>(
       "GET",
@@ -143,13 +124,13 @@ export const ordersService = {
           page_size: params.page_size,
           status: params.status,
         },
-      }
+      },
     );
   },
 
   qcInspections(
     id: string,
-    params: QcInspectionListQuery = {}
+    params: QcInspectionListQuery = {},
   ): Promise<Paginated<QcInspectionWithRelations>> {
     return apiRequest<Paginated<QcInspectionWithRelations>>(
       "GET",
@@ -160,13 +141,13 @@ export const ordersService = {
           page_size: params.page_size,
           result: params.result,
         },
-      }
+      },
     );
   },
 
   stockMovements(
     id: string,
-    params: NestedListQuery = {}
+    params: NestedListQuery = {},
   ): Promise<Paginated<StockMovementWithRelations>> {
     return apiRequest<Paginated<StockMovementWithRelations>>(
       "GET",
@@ -176,7 +157,7 @@ export const ordersService = {
           page: params.page,
           page_size: params.page_size,
         },
-      }
+      },
     );
   },
 };

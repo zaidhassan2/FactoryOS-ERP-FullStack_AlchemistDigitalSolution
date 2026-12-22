@@ -45,34 +45,23 @@ async function getSigningKey(): Promise<CryptoKey> {
     encoder.encode(MOCK_SESSION_KEY),
     { name: "HMAC", hash: "SHA-256" },
     false,
-    ["sign", "verify"]
+    ["sign", "verify"],
   );
 }
 
-export async function signMockSession(
-  payload: MockSessionPayload
-): Promise<string> {
+export async function signMockSession(payload: MockSessionPayload): Promise<string> {
   const payloadBytes = encoder.encode(JSON.stringify(payload));
   const encodedPayload = toBase64Url(payloadBytes);
   const key = await getSigningKey();
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    encoder.encode(encodedPayload)
-  );
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(encodedPayload));
   return `${encodedPayload}.${toBase64Url(new Uint8Array(signature))}`;
 }
 
 function isRoleKey(value: unknown): value is RoleKey {
-  return (
-    typeof value === "string" &&
-    (ROLE_KEYS as readonly string[]).includes(value)
-  );
+  return typeof value === "string" && (ROLE_KEYS as readonly string[]).includes(value);
 }
 
-export async function verifyMockSession(
-  token: string | null
-): Promise<MockSessionPayload | null> {
+export async function verifyMockSession(token: string | null): Promise<MockSessionPayload | null> {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
@@ -83,7 +72,7 @@ export async function verifyMockSession(
       "HMAC",
       key,
       fromBase64Url(encodedSignature),
-      encoder.encode(encodedPayload)
+      encoder.encode(encodedPayload),
     );
     if (!valid) return null;
     const decoded = new TextDecoder().decode(fromBase64Url(encodedPayload));
