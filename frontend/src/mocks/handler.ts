@@ -275,9 +275,11 @@ export async function handleMockRequest(request: MockHandlerRequest): Promise<Mo
 
   const isFeatureRoute =
     path === "/departments" ||
+    path.startsWith("/departments/") ||
     path === "/production-lines" ||
     path === "/skus" ||
     path === "/users" ||
+    path.startsWith("/users/") ||
     path === "/production-orders" ||
     path.startsWith("/production-orders/") ||
     path.startsWith("/lines/") ||

@@ -250,6 +250,17 @@ Allowed roles: supervisor (own line), admin. Request: `{ "note"?: string (<=500)
 #### `POST /line-issues/{id}/resolve`
 Allowed roles: supervisor (own line), dept_head (own dept), admin. Request: `{ "resolution_note": string }` 5–500 chars. Validation: issue open (409 if already resolved), resolution_note required. Response: `LineIssue` with `status: resolved`, `resolved_by`, `resolved_at`, `resolution_note`. Audit `line_issue.resolved`.
 
+### Department head
+
+#### `GET /departments/{id}/overview`
+Allowed roles: dept_head (own department only; other department 403), admin. Query: `date?` (default today). Response: `{ "department": Department, "target_vs_actual": { "target": number, "actual": number }, "qc_pass_rate": number | null, "attendance_summary": { "present": number, "total": number }, "efficiency_percent": number, "material_usage": Array<{ "item_name": string, "quantity_used": number, "unit": string }> }`. Used by `/department` dashboard.
+
+#### `GET /departments/{id}/people`
+Allowed roles: dept_head (own department only), admin. Query: `date?`, `shift?` (`morning`|`evening`|`night`). Response: `{ "items": Array<{ "user": User, "line": ProductionLine | null, "attendance_status": "present" | "clocked_in" | "absent" | "leave" }> }`. Used by `/department/lines` people tab.
+
+#### `PATCH /users/{id}/assignment`
+Allowed roles: dept_head (own department only), admin. Request: `{ "line_id"?: uuid | null, "shift"?: "morning"|"evening"|"night" | null }`. Validation: target user must be worker in caller's department; line must be active and belong to department; shift must be valid enum. Response: `User`. Audit `user.assignment_updated`. Used by `/department/lines` shifts tab.
+
 ### Worker output logs
 
 #### `POST /work-logs`

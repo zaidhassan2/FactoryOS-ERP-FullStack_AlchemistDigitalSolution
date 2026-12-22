@@ -50,6 +50,10 @@ import type {
   WorkerShiftResponse,
 } from "@/types/api";
 import type {
+  DepartmentOverviewResponse,
+  DepartmentPeopleResponse,
+} from "@/services/department";
+import type {
   AttendanceRecord,
   AuditLog,
   Department,
@@ -77,6 +81,7 @@ import type {
   QcInspectionWithRelations,
   QcResult,
   RoleKey,
+  Shift,
   StockMovement,
   StockMovementWithRelations,
   User,
@@ -2959,12 +2964,200 @@ function handleUsersList(context: FeatureRequestContext): MockHandlerResponse {
   return ok(paginate(items, page, pageSize));
 }
 
+function handleUpdateUserAssignment(
+  context: FeatureRequestContext,
+  userId: string,
+): MockHandlerResponse {
+  const { request, db, user } = context;
+  if (user.role !== "dept_head" && user.role !== "admin") {
+    return fail(403, "FORBIDDEN", "Only department heads and admins can update assignments.");
+  }
+  const targetUser = db.users.find((item) => item.id === userId);
+  if (!targetUser) {
+    return fail(404, "NOT_FOUND", "User not found.");
+  }
+  if (user.role === "dept_head" && targetUser.department_id !== user.department_id) {
+    return fail(403, "FORBIDDEN", "You can only update users in your department.");
+  }
+  if (targetUser.role !== "worker") {
+    return fail(409, "CONFLICT", "Only workers can be reassigned.");
+  }
+
+  const body = request.body as { line_id?: string | null; shift?: string | null };
+  const lineId = body.line_id;
+  const shift = body.shift;
+
+  if (lineId !== undefined) {
+    if (lineId !== null) {
+      const line = db.production_lines.find((item) => item.id === lineId);
+      if (!line || !line.is_active) {
+        return validationFail({ line_id: "Choose an active production line." });
+      }
+      if (user.role === "dept_head" && line.department_id !== user.department_id) {
+        return fail(403, "FORBIDDEN", "You can only assign workers to lines in your department.");
+      }
+      targetUser.line_id = lineId;
+    } else {
+      targetUser.line_id = null;
+    }
+  }
+
+  if (shift !== undefined) {
+    if (shift !== null && !["morning", "evening", "night"].includes(shift)) {
+      return validationFail({ shift: "Choose a valid shift." });
+    }
+    targetUser.shift = shift as Shift | null;
+  }
+
+  targetUser.updated_at = new Date().toISOString();
+  db.audit_logs.push({
+    id: crypto.randomUUID(),
+    actor_id: user.id,
+    actor_name: user.full_name,
+    actor_role: user.role,
+    action: "user.assignment_updated",
+    table_name: "users",
+    target_id: targetUser.id,
+    details: { line_id: targetUser.line_id, shift: targetUser.shift },
+    created_at: new Date().toISOString(),
+  });
+  saveMockDatabase(db);
+  return ok(toUserWithRelations(db, targetUser));
+}
+
 function handleDepartments(context: FeatureRequestContext): MockHandlerResponse {
   const items = context.db.departments
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((department) => toDepartmentWithRelations(context.db, department));
   return ok({ items });
+}
+
+function handleDepartmentOverview(
+  context: FeatureRequestContext,
+  departmentId: string,
+): MockHandlerResponse {
+  const { db, user } = context;
+  if (user.role !== "dept_head" && user.role !== "admin") {
+    return fail(403, "FORBIDDEN", "Only department heads and admins can view department overview.");
+  }
+  const department = db.departments.find((item) => item.id === departmentId);
+  if (!department) {
+    return fail(404, "NOT_FOUND", "Department not found.");
+  }
+  if (user.role === "dept_head" && department.id !== user.department_id) {
+    return fail(403, "FORBIDDEN", "You can only view your own department overview.");
+  }
+
+  const date = queryValue(context.request, "date") ?? todayDateOnly();
+  const orders = db.production_orders.filter((order) => order.department_id === department.id);
+  const activeOrders = orders.filter((order) => order.status !== "cancelled");
+
+  // Calculate target vs actual
+  const target = activeOrders.reduce((sum, order) => sum + order.target_quantity, 0);
+  const actual = activeOrders.reduce(
+    (sum, order) => sum + computeCompletedQuantity(db, order.id),
+    0,
+  );
+
+  // Calculate QC pass rate
+  const inspections = getLatestInspections(db).filter((inspection) => {
+    const order = db.production_orders.find((o) => o.id === inspection.production_order_id);
+    return order?.department_id === department.id;
+  });
+  const totalInspected = inspections.reduce((sum, i) => sum + i.submitted_units, 0);
+  const totalPassed = inspections.reduce((sum, i) => sum + i.passed_units, 0);
+  const qcPassRate = totalInspected > 0 ? totalPassed / totalInspected : null;
+
+  // Calculate attendance summary
+  const users = db.users.filter(
+    (u) => u.department_id === department.id && u.role !== "supervisor" && u.is_active,
+  );
+  const attendanceRecords = db.attendance_records.filter((record) =>
+    users.some((u) => u.id === record.user_id) && record.work_date === date,
+  );
+  const present = attendanceRecords.filter((record) => record.clock_out).length;
+  const total = users.length;
+
+  // Calculate efficiency (actual/target as percentage)
+  const efficiencyPercent = target > 0 ? Math.round((actual / target) * 100) : 0;
+
+  // Calculate material usage (from issued material requests)
+  const materialRequests = db.material_requests.filter((request) => {
+    const order = db.production_orders.find((o) => o.id === request.production_order_id);
+    return order?.department_id === department.id && request.status === "issued";
+  });
+  const materialUsageMap = new Map<string, { quantity: number; unit: string }>();
+  for (const request of materialRequests) {
+    const item = db.inventory_items.find((i) => i.id === request.inventory_item_id);
+    if (!item) continue;
+    const existing = materialUsageMap.get(item.name) ?? { quantity: 0, unit: item.unit };
+    existing.quantity += request.quantity_issued;
+    materialUsageMap.set(item.name, existing);
+  }
+  const materialUsage = Array.from(materialUsageMap.entries()).map(([item_name, data]) => ({
+    item_name,
+    quantity_used: data.quantity,
+    unit: data.unit,
+  }));
+
+  const response: DepartmentOverviewResponse = {
+    department: toDepartmentWithRelations(db, department),
+    target_vs_actual: { target, actual },
+    qc_pass_rate: qcPassRate,
+    attendance_summary: { present, total },
+    efficiency_percent: efficiencyPercent,
+    material_usage: materialUsage,
+  };
+  return ok(response);
+}
+
+function handleDepartmentPeople(
+  context: FeatureRequestContext,
+  departmentId: string,
+): MockHandlerResponse {
+  const { db, user } = context;
+  if (user.role !== "dept_head" && user.role !== "admin") {
+    return fail(403, "FORBIDDEN", "Only department heads and admins can view department people.");
+  }
+  const department = db.departments.find((item) => item.id === departmentId);
+  if (!department) {
+    return fail(404, "NOT_FOUND", "Department not found.");
+  }
+  if (user.role === "dept_head" && department.id !== user.department_id) {
+    return fail(403, "FORBIDDEN", "You can only view your own department people.");
+  }
+
+  const date = queryValue(context.request, "date") ?? todayDateOnly();
+  const shift = queryValue(context.request, "shift");
+
+  let users = db.users.filter(
+    (u) => u.department_id === department.id && u.is_active && u.role !== "supervisor",
+  );
+  if (shift) users = users.filter((u) => u.shift === shift);
+
+  const items = users
+    .map((u) => {
+      const line = u.line_id
+        ? db.production_lines.find((l) => l.id === u.line_id)
+        : undefined;
+      const attendance = db.attendance_records.find(
+        (record) => record.user_id === u.id && record.work_date === date,
+      );
+      return {
+        user: toUserWithRelations(db, u),
+        line: line ? toLineWithRelations(db, line) : null,
+        attendance_status: (attendance?.clock_out
+          ? "present"
+          : attendance?.clock_in
+            ? "clocked_in"
+            : "absent") as "present" | "clocked_in" | "absent" | "leave",
+      };
+    })
+    .sort((a, b) => a.user.full_name.localeCompare(b.user.full_name));
+
+  const response: DepartmentPeopleResponse = { items };
+  return ok(response);
 }
 
 function handleProductionLines(context: FeatureRequestContext): MockHandlerResponse {
@@ -3025,6 +3218,13 @@ export function handleFeatureRequest(context: FeatureRequestContext): MockHandle
   if (method === "GET" && path === "/departments") {
     return handleDepartments(context);
   }
+  const departmentMatch = path.match(/^\/departments\/([^/]+)\/(overview|people)$/);
+  if (method === "GET" && departmentMatch) {
+    const departmentId = decodePathSegment(departmentMatch[1]);
+    return departmentMatch[2] === "overview"
+      ? handleDepartmentOverview(context, departmentId)
+      : handleDepartmentPeople(context, departmentId);
+  }
   if (method === "GET" && path === "/production-lines") {
     return handleProductionLines(context);
   }
@@ -3033,6 +3233,10 @@ export function handleFeatureRequest(context: FeatureRequestContext): MockHandle
   }
   if (method === "GET" && path === "/users") {
     return handleUsersList(context);
+  }
+  const userAssignmentMatch = path.match(/^\/users\/([^/]+)\/assignment$/);
+  if (method === "PATCH" && userAssignmentMatch) {
+    return handleUpdateUserAssignment(context, decodePathSegment(userAssignmentMatch[1]));
   }
 
   if (method === "GET" && path === "/production-orders") {
