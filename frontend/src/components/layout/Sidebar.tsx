@@ -168,7 +168,7 @@ export function DesktopSidebar({ role, collapsed, onToggle }: DesktopSidebarProp
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-white/60 bg-white/35 backdrop-blur-md transition-[width] duration-200 lg:flex",
+        "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-white/60 bg-white/35 backdrop-blur-md transition-[width] duration-200 print:hidden lg:flex",
         collapsed ? "w-[76px]" : "w-[264px]",
       )}
     >

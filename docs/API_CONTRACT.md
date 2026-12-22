@@ -343,53 +343,53 @@ Allowed roles: dept_head (own department only), admin. Request: `{ "line_id"?: u
 ### Analytics and reports
 
 #### `GET /analytics/factory-overview`
-Allowed roles: plant_manager, admin, dept_head (own department scoped summary? route `/plant` is plant_manager/admin; dept_head uses department overview). Query: `date?` (YYYY-MM-DD, default today). Response:
+Allowed roles: plant_manager, admin only (403 otherwise). Query: `date?` (`YYYY-MM-DD`, default today). Response:
 ```json
 {
   "date": "YYYY-MM-DD",
-  "cards": {
-    "total_target": 0,
-    "total_actual": 0,
-    "qc_pass_rate": null,
-    "defects_today": 0,
-    "active_line_issues": 0,
-    "low_stock_items": 0,
-    "hours_logged": 0,
-    "units_received_today": 0
-  },
+  "orders": { "pending": 0, "in_progress": 0, "completed": 0, "cancelled": 0, "due_today": 0, "overdue": 0 },
+  "production": { "target": 0, "actual": 0, "efficiency_percent": number | null },
+  "quality": { "pass_rate": number | null, "defect_rate": number | null, "inspected_units": 0, "defective_units": 0 },
+  "workforce": { "workers_present": 0, "workers_total": 0, "supervisors_on_shift": 0 },
+  "inventory": { "low_stock_count": 0, "finished_goods_units": 0, "pending_material_requests": 0 },
   "departments": [
-    { "department_id": "", "department_name": "", "target": 0, "actual": 0, "qc_pass_rate": null, "hours_logged": 0, "defects": 0, "efficiency_percent": null, "is_bottleneck": false }
+    { "id": "", "name": "", "target": 0, "actual": 0, "efficiency_percent": number | null, "pass_rate": number | null, "open_issues": 0 }
   ],
-  "defect_trend": [{ "date": "YYYY-MM-DD", "defective_units": 0, "inspected_units": 0, "defect_rate": 0 }],
-  "low_stock": InventoryItem[],
-  "active_line_issues": LineIssue[]
+  "alerts": [
+    { "kind": "overdue_orders" | "low_stock" | "critical_line_issues" | "qc_rework_backlog", "severity": "low" | "medium" | "high" | "critical", "count": 0, "message": "", "link": "/orders" }
+  ]
 }
 ```
-Used by `/plant` and `/admin`.
+All numbers are computed from the database: production target/actual reuse the same daily spread as `GET /departments/{id}/overview` summed across departments (department actuals reconcile to factory actual); quality uses only the latest inspection per work log on the date; workforce uses the shared attendance helper (present = record with clock_out or open clock_in). Used by `/plant`.
 
 #### `GET /analytics/target-vs-actual`
-Allowed roles: supervisor (own line), dept_head (own dept), plant_manager, admin. Query: `group_by` (`line`|`department`|`day`|`week`|`month`), `date_from`, `date_to`, `department_id`, `line_id`, `scope` (`line`|`department`|`factory`). Response: `{ "items": Array<{ "label": string, "target": integer, "actual": integer }> }`. Server scopes line/department by caller. Used by supervisor, department, plant overview pages.
+Allowed roles: plant_manager, admin only. Query: `date_from`, `date_to` (`YYYY-MM-DD`; default last 7 days), `department_id?`. Response: `{ "items": Array<{ "date": "YYYY-MM-DD", "target": number, "actual": number }> }` — daily series summed across departments (or the selected department). Used by `/plant`.
 
 #### `GET /analytics/defect-trend`
-Allowed roles: plant_manager, admin, dept_head (own dept), supervisor (own line). Query: `date_from`, `date_to`, `department_id`, `line_id`, `group_by` (`day`|`week`|`month`). Response: `{ "items": Array<{ "date": "YYYY-MM-DD", "defective_units": integer, "inspected_units": integer, "defect_rate": number }> }`. Used by `/plant` (and dept if needed).
+Allowed roles: plant_manager, admin only. Query: `date_from`, `date_to` (default last 30 days), `department_id?`. Response: `{ "items": Array<{ "date": "YYYY-MM-DD", "defective_units": integer, "inspected_units": integer, "defect_rate": number | null }>, "top_defects": Array<{ "defect_reason": string, "defective_units": integer, "inspection_count": integer }> }` — latest inspection per work log only. Used by `/plant`.
 
 #### `GET /analytics/material-usage`
 Allowed roles: dept_head (own dept), plant_manager, admin. Query: `department_id?`, `date_from`, `date_to`. Response: `{ "items": Array<{ "inventory_item_id": uuid, "item_name": string, "unit": string, "quantity_issued": integer }> }`. Used by `/department`.
 
 #### `GET /reports/factory`
-Allowed roles: plant_manager, admin (read-only; export is client-side CSV/print). Query: `period` (`daily`|`weekly`|`monthly`), `date_from`, `date_to`, `department_id?`. Response:
+Allowed roles: plant_manager, admin only (403 otherwise; CSV/print export is client-side and gated by the `reports.export` action). Query: `period` (`daily`|`weekly`|`monthly`, default `daily`), `date` (`YYYY-MM-DD` anchor inside the period, default today), `department_id?`. Response:
 ```json
 {
   "period": "daily",
   "date_from": "YYYY-MM-DD",
   "date_to": "YYYY-MM-DD",
-  "totals": { "hours_logged": 0, "units_produced": 0, "qc_pass_rate": null, "defective_units": 0, "scrap_units": 0, "material_shortages": 0 },
-  "rows": [
-    { "period_start": "YYYY-MM-DD", "period_end": "YYYY-MM-DD", "department_name": "", "hours_logged": 0, "units_produced": 0, "qc_pass_rate": null, "defective_units": 0, "scrap_units": 0, "material_shortages": 0 }
-  ]
+  "totals": { "target": 0, "actual": 0, "efficiency_percent": number | null, "pass_rate": number | null, "inspected_units": 0, "defective_units": 0, "defect_rate": number | null, "low_stock_items": 0 },
+  "departments": [
+    { "department_id": "", "department_name": "", "target": 0, "actual": 0, "efficiency_percent": number | null, "pass_rate": number | null, "inspected_units": 0, "defective_units": 0, "defect_rate": number | null }
+  ],
+  "breakdown": [
+    { "period_start": "YYYY-MM-DD", "target": 0, "actual": 0, "efficiency_percent": number | null, "inspected_units": 0, "defective_units": 0, "defect_rate": number | null }
+  ],
+  "top_defects": [ { "defect_reason": "", "defective_units": 0, "inspection_count": 0 } ],
+  "low_stock": [ "InventoryItemWithRelations (max 10)" ]
 }
 ```
-Used by `/plant/reports` for on-screen table and CSV/PDF export.
+`daily` covers the anchor date, `weekly` the Monday–Sunday week containing it, `monthly` the calendar month. `breakdown` has one row per day/week/month bucket. Percentages are `null` when the denominator is zero (UI renders "—"). Used by `/plant/reports`.
 
 ## Mock adapter behavior (development only)
 

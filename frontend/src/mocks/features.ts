@@ -1,5 +1,12 @@
 import type { MockDatabase, MockHandlerRequest, MockHandlerResponse } from "@/mocks/types";
 import { attendanceStatusFor, isAttendedStatus } from "@/mocks/attendance";
+import {
+  handleAnalyticsDefectTrend,
+  handleAnalyticsFactoryOverview,
+  handleAnalyticsTargetVsActual,
+  handleReportsFactory,
+  isAnalyticsRoute,
+} from "@/mocks/analytics";
 import { saveMockDatabase } from "@/mocks/store";
 import { addDaysDateOnly, isValidDateOnly, todayDateOnly } from "@/lib/dates";
 import {
@@ -129,11 +136,11 @@ const BATCH_PREFIX_OVERRIDES: Record<string, string> = {
   FAB: "BTC",
 };
 
-function ok<T>(body: T, status = 200): MockHandlerResponse {
+export function ok<T>(body: T, status = 200): MockHandlerResponse {
   return { status, body };
 }
 
-function fail(
+export function fail(
   status: number,
   code: string,
   message: string,
@@ -151,7 +158,7 @@ function fail(
   };
 }
 
-function validationFail(
+export function validationFail(
   fieldErrors: Record<string, string>,
   message = "Check the highlighted fields.",
 ): MockHandlerResponse {
@@ -169,7 +176,7 @@ function zonedFieldErrors(
   return errors;
 }
 
-function queryValue(request: MockHandlerRequest, key: string): string | undefined {
+export function queryValue(request: MockHandlerRequest, key: string): string | undefined {
   const raw = request.query?.[key];
   if (raw === undefined || raw === null) return undefined;
   const value = String(raw).trim();
@@ -238,7 +245,7 @@ function toUserWithRelations(db: MockDatabase, user: User): UserWithRelations {
   };
 }
 
-function toDepartmentWithRelations(
+export function toDepartmentWithRelations(
   db: MockDatabase,
   department: Department,
 ): DepartmentWithRelations {
@@ -286,7 +293,7 @@ function getLatestInspectionForLog(db: MockDatabase, workLogId: string): QcInspe
     .sort((a, b) => b.inspected_at.localeCompare(a.inspected_at))[0];
 }
 
-function getLatestInspections(db: MockDatabase): QcInspection[] {
+export function getLatestInspections(db: MockDatabase): QcInspection[] {
   const latestByLog = new Map<string, QcInspection>();
   for (const inspection of db.qc_inspections) {
     const current = latestByLog.get(inspection.work_log_id);
@@ -297,7 +304,7 @@ function getLatestInspections(db: MockDatabase): QcInspection[] {
   return Array.from(latestByLog.values());
 }
 
-function computeCompletedQuantity(db: MockDatabase, orderId: string): number {
+export function computeCompletedQuantity(db: MockDatabase, orderId: string): number {
   const logs = db.work_and_output_logs.filter((log) => log.production_order_id === orderId);
   const inspectedLogIds = new Set<string>();
   let completed = 0;
@@ -2918,7 +2925,7 @@ function handleIssueMaterialRequest(
   return ok(mapMaterialRequest(db, materialRequest));
 }
 
-function toInventoryItemWithRelations(
+export function toInventoryItemWithRelations(
   db: MockDatabase,
   item: InventoryItem,
 ): InventoryItemWithRelations {
@@ -3107,7 +3114,7 @@ function eachDateOnly(from: string, to: string): string[] {
   return dates;
 }
 
-function departmentDailySeries(
+export function departmentDailySeries(
   db: MockDatabase,
   departmentId: string,
   lineId: string | undefined,
@@ -3354,6 +3361,13 @@ export function handleFeatureRequest(context: FeatureRequestContext): MockHandle
   const { request } = context;
   const method = request.method.toUpperCase();
   const path = request.path;
+
+  if (method === "GET" && isAnalyticsRoute(path)) {
+    if (path === "/analytics/factory-overview") return handleAnalyticsFactoryOverview(context);
+    if (path === "/analytics/target-vs-actual") return handleAnalyticsTargetVsActual(context);
+    if (path === "/analytics/defect-trend") return handleAnalyticsDefectTrend(context);
+    return handleReportsFactory(context);
+  }
 
   if (method === "GET" && path === "/departments") {
     return handleDepartments(context);

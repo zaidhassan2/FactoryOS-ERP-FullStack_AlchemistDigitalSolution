@@ -306,6 +306,7 @@ const PERMISSIONS: Record<RoleKey, readonly Action[]> = {
     "plant.view",
     "plant.reports",
     "reports.export",
+    "inventory.view",
     "account.change_password",
   ],
   admin: ALL_ACTIONS.filter(
