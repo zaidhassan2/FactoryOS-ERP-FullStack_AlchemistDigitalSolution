@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -57,6 +57,22 @@ export function AccountView() {
   const newPassword = watch("new_password");
   const ruleStatus = getPasswordRuleStatus(newPassword ?? "");
 
+  const sessionUser = session.data;
+  const sessionForced = sessionUser?.must_change_password ?? false;
+  const sessionHomeRoute = sessionUser?.home_route;
+  const pendingForcedRedirect = useRef(false);
+
+  useEffect(() => {
+    if (sessionForced) {
+      pendingForcedRedirect.current = true;
+      return;
+    }
+    if (pendingForcedRedirect.current && sessionHomeRoute) {
+      pendingForcedRedirect.current = false;
+      router.replace(sessionHomeRoute);
+    }
+  }, [sessionForced, sessionHomeRoute, router]);
+
   if (session.isLoading) {
     return <PageSkeleton />;
   }
@@ -92,9 +108,6 @@ export function AccountView() {
             new_password: "",
             confirm_password: "",
           });
-          if (forced) {
-            router.replace(user.home_route);
-          }
         },
         onError: (error) => {
           const fieldErrors = getFieldErrors(error);
