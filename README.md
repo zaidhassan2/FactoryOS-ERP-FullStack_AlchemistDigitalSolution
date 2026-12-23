@@ -1,65 +1,116 @@
 # FactoryOS
 
-The Next.js frontend lives inside the `frontend/` folder.
+FactoryOS is a role-based factory operations app with a Next.js frontend in [`frontend/`](frontend/), an Express/TypeScript API in [`backend/`](backend/), and a PostgreSQL/Supabase schema in [`supabase/`](supabase/).
 
-## Run locally
+## Architecture
+
+- **`frontend/`** — Next.js App Router UI. All API calls go to the same-origin `/api/*` proxy, which rewrites to the server-only `BACKEND_URL`. The browser never connects to PostgreSQL or Supabase directly.
+- **`backend/`** — real Express API deployed separately on Vercel (root directory `backend`). Handles auth sessions, CSRF, login rate limiting, role scoping, validation, audit logging, and all business rules against `DATABASE_URL`.
+- **`supabase/`** — production PostgreSQL schema (`schema.sql`) and generated demo seed (`seed.sql`). Every table has deny-all Row Level Security with no policies; only the backend database role accesses data.
+
+## Run locally (real backend)
+
+### 1. Database
+
+Apply the schema and demo seed to PostgreSQL or Supabase in this order:
 
 ```bash
-cd frontend
-cp .env.example .env.local
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/schema.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed.sql
+```
+
+Or paste each file into the Supabase SQL Editor (`schema.sql` first, then `seed.sql`). See [`supabase/README.md`](supabase/README.md) for setup, seed regeneration, security notes, and the warning to rotate demo credentials before production.
+
+### 2. Backend
+
+```bash
+cd backend
+cp .env.example .env
+# set DATABASE_URL, DATABASE_SSL, FRONTEND_ORIGIN=http://localhost:3000, and a strong CSRF_SECRET
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+The backend listens on `http://localhost:4000` by default. See [`backend/README.md`](backend/README.md) for environment variables, Vercel deployment, and security behavior.
 
-## Frontend
+### 3. Frontend
 
-Role-based factory operations app: public landing, login/account, production orders, line supervisor, worker, QC inspector, inventory manager, department head, plant manager, and admin/CEO areas (`/admin`, `/admin/users`, `/admin/organization`, `/admin/audit`). The UI uses the cream/glass/black-pill design system, shared DataTable/Tabs/FilterBar/Modal/Drawer/ConfirmDialog components, URL-persisted list filters, lazy charts/landing 3D/print views, accessible dialogs/tables/forms/reduced-motion support, and no real images (approved `ImageSlot` placeholders only).
+In a second terminal:
 
-### Live URL
+```bash
+cd frontend
+cp .env.example .env.local
+# defaults: BACKEND_URL=http://localhost:4000 and NEXT_PUBLIC_USE_MOCKS=false
+npm install
+npm run dev
+```
 
-_Add the deployed frontend URL here (placeholder — not deployed in this pass)._ Example: `https://factoryos.example.com`
+Open [http://localhost:3000](http://localhost:3000). Sign in with an account from [`docs/DEMO_ACCOUNTS.md`](docs/DEMO_ACCOUNTS.md).
 
-### Demo login
+To run only the UI against the development-only mock adapter, set `NEXT_PUBLIC_USE_MOCKS=true` in `frontend/.env.local` during `npm run dev`. Mock mode is rejected in production builds and must not be used with the real backend.
 
-- **Local mock mode:** use any active seeded account from [`docs/DEMO_ACCOUNTS.md`](docs/DEMO_ACCOUNTS.md). All 15 seeded accounts (including 7 workers) are active and use the demo password `FactoryOS#2026`.
-- **Production:** credentials are issued separately by the deployment and are **never committed**; admin-created/reset accounts receive a one-time temporary password that must be changed at first sign-in. Replace this placeholder with the approved production demo login if one is provisioned: `TBD`.
-- Development-only login page disclosure shows one active account per role when `NEXT_PUBLIC_USE_MOCKS=true`; it is hidden in production.
+## Demo login
 
-### Screenshots
+The checked-in demo seed contains these 15 active accounts. All use the shared demo password below. **Rotate all demo credentials before any production or shared deployment.**
 
-Screenshots are placeholders in this pass (no real images added). Capture the checklist in [`docs/DEMO_ACCOUNTS.md`](docs/DEMO_ACCOUNTS.md) / [`docs/FRONTEND_HANDOFF.md`](docs/FRONTEND_HANDOFF.md): Worker, QC/Inventory, Department Head/Plant Manager, and CEO/Admin (4+ images), plus an optional 360px mobile shot.
+| Role | Name | Work email | Demo password |
+| --- | --- | --- | --- |
+| Admin / CEO | Ayesha Siddiqui | `ceo@factoryos.pk` | `FactoryOS#2026` |
+| Plant Manager | Tariq Mahmood | `plant.manager@factoryos.pk` | `FactoryOS#2026` |
+| Department Head | Fatima Noor | `fabrication.head@factoryos.pk` | `FactoryOS#2026` |
+| Department Head | Bilal Ahmed | `assembly.head@factoryos.pk` | `FactoryOS#2026` |
+| Line Supervisor | Imran Qureshi | `supervisor.fab@factoryos.pk` | `FactoryOS#2026` |
+| Line Supervisor | Sana Javed | `supervisor.asm@factoryos.pk` | `FactoryOS#2026` |
+| QC Inspector | Nadia Hussain | `qc.inspector@factoryos.pk` | `FactoryOS#2026` |
+| Inventory Manager | Usman Ali | `inventory.manager@factoryos.pk` | `FactoryOS#2026` |
+| Worker | Rashid Mehmood | `worker.fab1@factoryos.pk` | `FactoryOS#2026` |
+| Worker | Hassan Raza | `worker.fab2@factoryos.pk` | `FactoryOS#2026` |
+| Worker | Zainab Iqbal | `worker.asm1@factoryos.pk` | `FactoryOS#2026` |
+| Worker | Ali Hamza | `worker.asm2@factoryos.pk` | `FactoryOS#2026` |
+| Worker | Mariam Shah | `worker.pkg1@factoryos.pk` | `FactoryOS#2026` |
+| Worker | Danish Karim | `worker.pkg2@factoryos.pk` | `FactoryOS#2026` |
+| Worker | Sohail Abbas | `worker.pkg3@factoryos.pk` | `FactoryOS#2026` |
+
+Production accounts must use separately generated credentials supplied through the deployment's secret mechanism; production seed passwords are never committed. Admin-created and password-reset accounts receive a one-time temporary password that must be changed at first sign-in. The complete account reference is in [`docs/DEMO_ACCOUNTS.md`](docs/DEMO_ACCOUNTS.md).
+
+## Screenshots and documentation
+
+Screenshots are placeholders in this pass (no real images added). Capture the checklist in [`docs/DEMO_ACCOUNTS.md`](docs/DEMO_ACCOUNTS.md) / [`docs/FRONTEND_HANDOFF.md`](docs/FRONTEND_HANDOFF.md):
 
 - `![Worker dashboard placeholder](docs/screenshots/worker-dashboard.png)` — _replace path with final screenshot_
 - `![QC or Inventory placeholder](docs/screenshots/qc-inventory.png)` — _replace path with final screenshot_
 - `![Department Head or Plant Manager placeholder](docs/screenshots/department-plant.png)` — _replace path with final screenshot_
 - `![CEO/Admin placeholder](docs/screenshots/admin.png)` — _replace path with final screenshot_
 
-### Frontend documentation
+Documentation:
 
-- [`docs/FRONTEND_HANDOFF.md`](docs/FRONTEND_HANDOFF.md) — route × role matrix, page/endpoint inventory, backend rules checklist, env/proxy/cookie/CSRF contracts, verification commands, route sizes, known gaps, screenshot checklist.
-- [`docs/DEMO_ACCOUNTS.md`](docs/DEMO_ACCOUNTS.md) — all 15 seeded accounts, demo password, production password warning, screenshot checklist.
-- [`docs/IMAGE_SLOTS.md`](docs/IMAGE_SLOTS.md) — every image slot with exact drop-in PNG file name, location, aspect ratio, and instructions.
-- [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — frontend-to-backend contract.
-- [`PROGRESS.md`](PROGRESS.md) — phase-by-phase implementation log.
+- [`backend/README.md`](backend/README.md) — local setup, environment variables, Vercel deployment, auth/security behavior.
+- [`supabase/README.md`](supabase/README.md) — apply schema/seed, regenerate seed, RLS and credential-rotation warnings.
+- [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) — frontend/backend endpoint contract, shapes, validation, error codes.
+- [`docs/DEMO_ACCOUNTS.md`](docs/DEMO_ACCOUNTS.md) — all 15 seeded accounts, demo password, production warning.
+- [`docs/FRONTEND_HANDOFF.md`](docs/FRONTEND_HANDOFF.md) — route × role matrix, page/endpoint inventory, proxy/cookie/CSRF design, verification checklist.
+- [`docs/IMAGE_SLOTS.md`](docs/IMAGE_SLOTS.md) — image-slot file names, locations, and aspect ratios.
 
 ## Environment
 
-Only two variables are used by the frontend (see [`frontend/.env.example`](frontend/.env.example)):
+Frontend variables (see [`frontend/.env.example`](frontend/.env.example)):
 
-- `BACKEND_URL` — server-only origin of the backend API (e.g. `https://api.example.com`). Used for the same-origin `/api/*` proxy and middleware session checks. Required for production builds when mocks are disabled.
-- `NEXT_PUBLIC_USE_MOCKS` — set to `true` to use the stateful mock adapter in local development. Mock mode is ignored in production builds, and a production build with mocks enabled fails at build time. Development mock state is stored in browser `localStorage`; the mock session cookie (`factoryos_mock_session`) is development-only and absent from production `.next/static`.
+- `BACKEND_URL` — server-only origin of the backend API (for example `http://localhost:4000` or `https://api.example.com`). Used by the Next.js `/api/*` proxy and middleware session checks. Required for production builds when mocks are disabled.
+- `NEXT_PUBLIC_USE_MOCKS` — `false` for real backend integration (the default in `.env.example`); `true` only for frontend-only development mock mode.
 
-Never put secrets in `NEXT_PUBLIC_*` variables. The real session cookie is first-party through the `/api` proxy; the backend still enforces strict CORS for the frontend origin and keeps `SameSite=Lax`, `HttpOnly`, `Secure`. CSRF tokens stay in memory and are sent as `X-CSRF-Token` on mutations with one retry on `CSRF_INVALID`. See `docs/FRONTEND_HANDOFF.md` for the full auth/cookie/CSRF proxy design.
+Never put backend secrets, `DATABASE_URL`, Supabase service keys, or CSRF secrets in `NEXT_PUBLIC_*` variables or any client bundle. The frontend does not connect to Supabase directly.
 
 ## Build for production
 
+Frontend:
+
 ```bash
 cd frontend
-BACKEND_URL=https://api.example.com npm run build
+BACKEND_URL=https://api.example.com NEXT_PUBLIC_USE_MOCKS=false npm run build
 npm start
 ```
+
+Backend: deploy [`backend/`](backend/) as a separate Vercel project (root directory `backend`) with `DATABASE_URL`, `FRONTEND_ORIGIN`, and `CSRF_SECRET` configured in the project environment.
 
 ## Optional custom 3D model
 

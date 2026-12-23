@@ -1,10 +1,10 @@
 # FactoryOS Demo Accounts
 
-Demo/mock mode uses the seeded stateful mock adapter (`NEXT_PUBLIC_USE_MOCKS=true`, development only). All **15 active** seeded accounts use the same demo password:
+The checked-in backend seed (`supabase/seed.sql`) and the development-only mock adapter (`NEXT_PUBLIC_USE_MOCKS=true`) use these same **15 active** demo accounts. All 15 accounts use the same demo password:
 
 **Demo password: `FactoryOS#2026`**
 
-> **Production warning:** `FactoryOS#2026` is a local mock/demo password only. Production seed accounts must use separately generated credentials supplied through the deployment's secret mechanism; production seed passwords are **never committed** to this repository and are not present in any frontend bundle. Admin-created and password-reset accounts receive a one-time temporary password that is shown once, is never stored in browser storage/history, and must be changed at first sign-in.
+> **Production warning:** `FactoryOS#2026` is a local demo password only. Rotate all demo credentials before any production or shared deployment: regenerate `supabase/seed.sql` with a strong `SEED_DEMO_PASSWORD` or change passwords, and supply production credentials through the deployment's secret mechanism. Production seed passwords are **never committed** to this repository and are not present in any frontend bundle. Admin-created and password-reset accounts receive a one-time temporary password that is shown once, is never stored in browser storage/history, and must be changed at first sign-in.
 
 ## Seeded accounts (15 total: 15 active)
 
@@ -12,12 +12,12 @@ Demo/mock mode uses the seeded stateful mock adapter (`NEXT_PUBLIC_USE_MOCKS=tru
 | --- | --- | --- | --- | --- |
 | Admin / CEO | Ayesha Siddiqui | `ceo@factoryos.pk` | Active | — / — / — |
 | Plant Manager | Tariq Mahmood | `plant.manager@factoryos.pk` | Active | — / — / — |
-| Department Head | Fatima Noor | `fabrication.head@factoryos.pk` | Active | Fabrication / — / Morning |
-| Department Head | Bilal Ahmed | `assembly.head@factoryos.pk` | Active | Assembly / — / Morning |
+| Department Head | Fatima Noor | `fabrication.head@factoryos.pk` | Active | Fabrication / — / — |
+| Department Head | Bilal Ahmed | `assembly.head@factoryos.pk` | Active | Assembly / — / — |
 | Line Supervisor | Imran Qureshi | `supervisor.fab@factoryos.pk` | Active | Fabrication / Fabrication Line A / Morning |
 | Line Supervisor | Sana Javed | `supervisor.asm@factoryos.pk` | Active | Assembly / Assembly Line A / Morning |
-| QC Inspector | Nadia Hussain | `qc.inspector@factoryos.pk` | Active | — / — / Morning |
-| Inventory Manager | Usman Ali | `inventory.manager@factoryos.pk` | Active | — / — / Morning |
+| QC Inspector | Nadia Hussain | `qc.inspector@factoryos.pk` | Active | — / — / — |
+| Inventory Manager | Usman Ali | `inventory.manager@factoryos.pk` | Active | — / — / — |
 | Worker | Rashid Mehmood | `worker.fab1@factoryos.pk` | Active | Fabrication / Fabrication Line A / Morning |
 | Worker | Hassan Raza | `worker.fab2@factoryos.pk` | Active | Fabrication / Fabrication Line A / Evening |
 | Worker | Zainab Iqbal | `worker.asm1@factoryos.pk` | Active | Assembly / Assembly Line A / Morning |
@@ -32,7 +32,7 @@ Notes:
 - Role counts: 1 admin/CEO, 1 plant manager, 2 department heads, 2 supervisors, 1 QC inspector, 1 inventory manager, 7 workers = 15 seeded users.
 - The seeded QC inspector and inventory manager serve the whole plant and intentionally have no department assigned (`department_id: null`); admin user editing does not require a department for either role.
 - In mock mode the login page shows a development-only **Development demo accounts** disclosure with one active account per role and a **Use** button. It is hidden in production builds; it is not an authentication bypass and all accounts still require login.
-- Resetting local mock state restores these accounts and passwords (`localStorage` key `factoryos_mock_db_v2`).
+- Resetting local mock state restores these accounts and passwords (`localStorage` key `factoryos_mock_db_v2`); re-running `supabase/seed.sql` restores them in PostgreSQL.
 
 ## Suggested demo flow
 
