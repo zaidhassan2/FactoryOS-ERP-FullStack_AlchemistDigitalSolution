@@ -33,6 +33,7 @@ interface DataTableProps<T> {
   emptyAction?: ReactNode;
   sort?: TableSort | null;
   onSortChange?: (key: string) => void;
+  onRowClick?: (row: T) => void;
   caption?: string;
   className?: string;
 }
@@ -49,6 +50,7 @@ export function DataTable<T>({
   emptyAction,
   sort,
   onSortChange,
+  onRowClick,
   caption = "Data table",
   className,
 }: DataTableProps<T>) {
@@ -148,7 +150,22 @@ export function DataTable<T>({
               {rows.map((row) => (
                 <tr
                   key={rowKey(row)}
-                  className="border-b border-[#1A1A1A]/5 transition-colors last:border-b-0 hover:bg-white/40"
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            onRowClick(row);
+                          }
+                        }
+                      : undefined
+                  }
+                  className={cn(
+                    "border-b border-[#1A1A1A]/5 transition-colors last:border-b-0 hover:bg-white/40",
+                    onRowClick && "focus-ring cursor-pointer",
+                  )}
                 >
                   {columns.map((column) => (
                     <td
@@ -171,7 +188,22 @@ export function DataTable<T>({
 
       <ul className="space-y-3 md:hidden" aria-label={caption}>
         {rows.map((row) => (
-          <li key={rowKey(row)} className="glass-card rounded-2xl p-4">
+          <li
+            key={rowKey(row)}
+            tabIndex={onRowClick ? 0 : undefined}
+            onClick={onRowClick ? () => onRowClick(row) : undefined}
+            onKeyDown={
+              onRowClick
+                ? (event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onRowClick(row);
+                    }
+                  }
+                : undefined
+            }
+            className={cn("glass-card rounded-2xl p-4", onRowClick && "focus-ring cursor-pointer")}
+          >
             <dl className="space-y-2.5">
               {columns
                 .filter((column) => !column.hideOnMobile)

@@ -30,7 +30,6 @@ export function useWorkerShift(date?: string, options?: QueryOptions) {
     queryKey: workerKeys.shift(date),
     queryFn: () => workerService.shift(date),
     enabled: options?.enabled ?? true,
-    refetchInterval: 30000,
   });
 }
 

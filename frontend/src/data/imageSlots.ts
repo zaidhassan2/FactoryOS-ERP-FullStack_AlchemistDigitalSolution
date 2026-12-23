@@ -5,13 +5,15 @@ export interface ImageSlotEntry {
   readonly recommendedPx: string;
   readonly purpose: string;
   readonly alt: string;
-  readonly src: string | null;
+  /** Exact file name to drop in `frontend/public/images/slots/`. */
+  readonly fileName: string;
 }
 
 /**
  * Registry of every approved image slot in the app.
- * `src` stays null until real assets are added later; <ImageSlot> renders a
- * neutral placeholder while it is null and switches to next/image once set.
+ * Drop a real image at `frontend/public/images/slots/<fileName>` and the
+ * slot components automatically pick it up with no code change; until then
+ * they render their neutral placeholder.
  */
 export const IMAGE_SLOTS = [
   {
@@ -21,7 +23,7 @@ export const IMAGE_SLOTS = [
     recommendedPx: "800 x 1000",
     purpose: "Side panel visual on the login page, hidden on mobile.",
     alt: "Factory production floor overview",
-    src: null,
+    fileName: "login-visual.png",
   },
   {
     id: "empty-generic",
@@ -30,7 +32,7 @@ export const IMAGE_SLOTS = [
     recommendedPx: "400 x 400",
     purpose: "Quiet illustration beside empty-state messages and next actions.",
     alt: "No records to display",
-    src: null,
+    fileName: "empty-generic.png",
   },
   {
     id: "error-403",
@@ -39,7 +41,7 @@ export const IMAGE_SLOTS = [
     recommendedPx: "800 x 600",
     purpose: "Visual for the 403 Forbidden state.",
     alt: "Access restricted",
-    src: null,
+    fileName: "error-403.png",
   },
   {
     id: "error-404",
@@ -48,7 +50,7 @@ export const IMAGE_SLOTS = [
     recommendedPx: "800 x 600",
     purpose: "Visual for the 404 Not Found page.",
     alt: "Page not found",
-    src: null,
+    fileName: "error-404.png",
   },
   {
     id: "error-500",
@@ -57,7 +59,7 @@ export const IMAGE_SLOTS = [
     recommendedPx: "800 x 600",
     purpose: "Visual for the 500 error boundary.",
     alt: "Something went wrong",
-    src: null,
+    fileName: "error-500.png",
   },
   {
     id: "user-avatar",
@@ -66,7 +68,7 @@ export const IMAGE_SLOTS = [
     recommendedPx: "256 x 256",
     purpose: "User profile photo; falls back to initials when no image is set.",
     alt: "User profile photo",
-    src: null,
+    fileName: "user-avatar.png",
   },
   {
     id: "sku-thumbnail",
@@ -75,7 +77,7 @@ export const IMAGE_SLOTS = [
     recommendedPx: "256 x 256",
     purpose: "Product/SKU thumbnail in order forms and SKU lists.",
     alt: "Product thumbnail",
-    src: null,
+    fileName: "sku-thumbnail.png",
   },
   {
     id: "inventory-item-thumbnail",
@@ -84,7 +86,7 @@ export const IMAGE_SLOTS = [
     recommendedPx: "256 x 256",
     purpose: "Finished-goods SKU thumbnail in inventory stock lists.",
     alt: "Inventory item thumbnail",
-    src: null,
+    fileName: "inventory-item-thumbnail.png",
   },
   {
     id: "brand-logo-full",
@@ -93,7 +95,7 @@ export const IMAGE_SLOTS = [
     recommendedPx: "480 x 120",
     purpose: "Full FactoryOS wordmark with mark; replaces the inline SVG mark when supplied.",
     alt: "FactoryOS",
-    src: null,
+    fileName: "brand-logo-full.png",
   },
   {
     id: "brand-logo-mark",
@@ -102,7 +104,7 @@ export const IMAGE_SLOTS = [
     recommendedPx: "128 x 128",
     purpose: "Square FactoryOS brand mark; replaces the inline SVG mark when supplied.",
     alt: "FactoryOS",
-    src: null,
+    fileName: "brand-logo-mark.png",
   },
 ] as const satisfies readonly ImageSlotEntry[];
 
@@ -116,4 +118,10 @@ const IMAGE_SLOT_MAP: Record<ImageSlotId, ImageSlotDefinition> = Object.fromEntr
 
 export function getImageSlot(id: ImageSlotId): ImageSlotDefinition {
   return IMAGE_SLOT_MAP[id];
+}
+
+export const IMAGE_SLOTS_PUBLIC_DIR = "frontend/public/images/slots";
+
+export function getImageSlotAssetUrl(id: ImageSlotId): string {
+  return `/media/image-slots/${id}`;
 }

@@ -45,6 +45,7 @@ export interface Department {
   name: string;
   code: string;
   head_user_id: string | null;
+  is_active: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -180,7 +181,8 @@ export interface AuditLog {
   action: string;
   table_name: string;
   target_id: string;
-  details: Record<string, string | number | boolean | null>;
+  details: Record<string, unknown>;
+  summary?: string;
   created_at: string;
 }
 

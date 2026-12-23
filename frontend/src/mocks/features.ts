@@ -165,7 +165,7 @@ export function validationFail(
   return fail(422, "VALIDATION_ERROR", message, fieldErrors);
 }
 
-function zonedFieldErrors(
+export function zonedFieldErrors(
   issues: Array<{ path: PropertyKey[]; message: string }>,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
@@ -183,7 +183,7 @@ export function queryValue(request: MockHandlerRequest, key: string): string | u
   return value.length > 0 ? value : undefined;
 }
 
-function parsePagination(
+export function parsePagination(
   request: MockHandlerRequest,
   defaultPageSize = 20,
 ): { page: number; pageSize: number } {
@@ -198,7 +198,7 @@ function parsePagination(
   return { page, pageSize };
 }
 
-function paginate<T>(items: T[], page: number, pageSize: number): Paginated<T> {
+export function paginate<T>(items: T[], page: number, pageSize: number): Paginated<T> {
   const total = items.length;
   const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize);
   const start = (page - 1) * pageSize;
@@ -211,7 +211,7 @@ function paginate<T>(items: T[], page: number, pageSize: number): Paginated<T> {
   };
 }
 
-function includesInsensitive(value: string | null | undefined, query: string): boolean {
+export function includesInsensitive(value: string | null | undefined, query: string): boolean {
   return (value ?? "").toLowerCase().includes(query.toLowerCase());
 }
 
@@ -226,7 +226,7 @@ function toPublicUserSummary(user: User | undefined): PublicUserSummary | null {
   };
 }
 
-function toUserWithRelations(db: MockDatabase, user: User): UserWithRelations {
+export function toUserWithRelations(db: MockDatabase, user: User): UserWithRelations {
   const department = user.department_id
     ? db.departments.find((item) => item.id === user.department_id)
     : undefined;
@@ -264,7 +264,10 @@ export function toDepartmentWithRelations(
   };
 }
 
-function toLineWithRelations(db: MockDatabase, line: ProductionLine): ProductionLineWithRelations {
+export function toLineWithRelations(
+  db: MockDatabase,
+  line: ProductionLine,
+): ProductionLineWithRelations {
   const department = db.departments.find((item) => item.id === line.department_id);
   const supervisor = line.supervisor_id
     ? db.users.find((item) => item.id === line.supervisor_id)
@@ -279,7 +282,7 @@ function toLineWithRelations(db: MockDatabase, line: ProductionLine): Production
   };
 }
 
-function toSkuWithRelations(db: MockDatabase, sku: ProductSku): ProductSkuWithRelations {
+export function toSkuWithRelations(db: MockDatabase, sku: ProductSku): ProductSkuWithRelations {
   const department = db.departments.find((item) => item.id === sku.department_id);
   return {
     ...sku,
@@ -2996,7 +2999,7 @@ function handleUsersList(context: FeatureRequestContext): MockHandlerResponse {
     users = users.filter((item) => !item.is_active);
   }
 
-  const sortOptions = ["full_name", "email", "role", "created_at"];
+  const sortOptions = ["full_name", "email", "role", "created_at", "last_login_at", "is_active"];
   const sortKey = sortOptions.includes(sort) ? sort : "full_name";
   const direction = order === "asc" ? 1 : -1;
   users.sort((a, b) => {
@@ -3097,7 +3100,9 @@ function handleUpdateUserAssignment(
 }
 
 function handleDepartments(context: FeatureRequestContext): MockHandlerResponse {
+  const includeInactive = queryValue(context.request, "include_inactive") === "true";
   const items = context.db.departments
+    .filter((department) => includeInactive || department.is_active !== false)
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((department) => toDepartmentWithRelations(context.db, department));

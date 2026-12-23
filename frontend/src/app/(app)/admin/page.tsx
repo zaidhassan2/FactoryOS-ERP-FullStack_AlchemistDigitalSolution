@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { RoleHomePlaceholder } from "@/components/RoleHomePlaceholder";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/ui/Skeletons";
+import { AdminDashboard } from "./AdminDashboard";
 
 export const metadata: Metadata = { title: "Admin overview | FactoryOS" };
 
-export default function AdminHomePage() {
+export default function AdminPage() {
   return (
-    <RoleHomePlaceholder
-      title="Admin overview"
-      description="Users, organization setup, orders, and audit history."
-      areaLabel="Admin / CEO"
-    />
+    <Suspense fallback={<PageSkeleton />}>
+      <AdminDashboard />
+    </Suspense>
   );
 }

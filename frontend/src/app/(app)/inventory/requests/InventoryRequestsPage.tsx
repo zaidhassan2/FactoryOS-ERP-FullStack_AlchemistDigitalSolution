@@ -18,6 +18,7 @@ import {
   type ReceiveFinishedGoodsFormValues,
   type ReceiveFinishedGoodsPayload,
 } from "@/lib/validation/inventory";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { applyServerFieldErrors } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api-error";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -410,17 +411,29 @@ const receivingActionColumn: DataTableColumn<ReceivingQueueItem> = {
 };
 
 export function InventoryRequestsPage() {
-  const [tab, setTab] = useState<"materials" | "receiving">("materials");
-  const [materialPage, setMaterialPage] = useState(1);
-  const [receivingPage, setReceivingPage] = useState(1);
-  const [materialStatus, setMaterialStatus] = useState<MaterialRequestStatus | "">("");
+  const { searchParams, setParams } = useUrlParams();
+  const tab: "materials" | "receiving" =
+    searchParams.get("tab") === "receiving" ? "receiving" : "materials";
+  const statusParam = searchParams.get("status") ?? "";
+  const materialStatus: MaterialRequestStatus | "" = [
+    "requested",
+    "approved",
+    "issued",
+    "rejected",
+  ].includes(statusParam)
+    ? (statusParam as MaterialRequestStatus)
+    : "";
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
 
   const materials = useInventoryMaterialRequests({
-    page: materialPage,
+    page: tab === "materials" ? page : 1,
     page_size: 20,
     status: materialStatus || undefined,
   });
-  const receiving = useReceivingQueue({ page: receivingPage, page_size: 20 });
+  const receiving = useReceivingQueue({
+    page: tab === "receiving" ? page : 1,
+    page_size: 20,
+  });
 
   const materialColumnsWithActions = [...materialColumns, materialActionColumn];
   const receivingColumnsWithActions = [...receivingColumns, receivingActionColumn];
@@ -434,7 +447,7 @@ export function InventoryRequestsPage() {
           { key: "receiving", label: "Receive finished goods" },
         ]}
         activeKey={tab}
-        onChange={(key) => setTab(key as "materials" | "receiving")}
+        onChange={(key) => setParams({ tab: key === "materials" ? undefined : key })}
         ariaLabel="Request types"
         variant="pill"
       />
@@ -442,20 +455,14 @@ export function InventoryRequestsPage() {
         <>
           <FilterBar
             activeFilterCount={materialStatus ? 1 : 0}
-            onReset={() => {
-              setMaterialStatus("");
-              setMaterialPage(1);
-            }}
+            onReset={() => setParams({ status: undefined })}
           >
             <Select
               hideLabel
               label="Status"
               id="material-status"
               value={materialStatus}
-              onChange={(event) => {
-                setMaterialStatus(event.target.value as MaterialRequestStatus | "");
-                setMaterialPage(1);
-              }}
+              onChange={(event) => setParams({ status: event.target.value || undefined })}
               options={[
                 { value: "", label: "All statuses" },
                 { value: "requested", label: "Requested" },
@@ -477,11 +484,11 @@ export function InventoryRequestsPage() {
             caption="Material requests"
           />
           <Pagination
-            page={materialPage}
+            page={page}
             totalPages={materials.data?.total_pages ?? 0}
             total={materials.data?.total ?? 0}
             pageSize={20}
-            onPageChange={setMaterialPage}
+            onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
           />
         </>
       ) : (
@@ -498,11 +505,11 @@ export function InventoryRequestsPage() {
             caption="Receiving queue"
           />
           <Pagination
-            page={receivingPage}
+            page={page}
             totalPages={receiving.data?.total_pages ?? 0}
             total={receiving.data?.total ?? 0}
             pageSize={20}
-            onPageChange={setReceivingPage}
+            onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
           />
         </>
       )}

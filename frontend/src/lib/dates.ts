@@ -22,6 +22,12 @@ export function addDaysDateOnly(value: string, days: number): string {
   return probe.toISOString().slice(0, 10);
 }
 
+export function toPlantDateOnly(isoDateTime: string): string {
+  const date = new Date(isoDateTime);
+  if (Number.isNaN(date.getTime())) return "";
+  return todayDateOnly(date);
+}
+
 export function todayDateOnly(now: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: DEFAULT_TIME_ZONE,

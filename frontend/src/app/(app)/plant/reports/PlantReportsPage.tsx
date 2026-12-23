@@ -1,7 +1,8 @@
 "use client";
 
 import { useSearchParams, useRouter } from "next/navigation";
-import { useMemo } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/hooks/useAuth";
@@ -25,6 +26,11 @@ import { Button } from "@/components/ui/Button";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/Skeletons";
 import type { FactoryReportResponse } from "@/services/analytics";
+
+const ReportPrintView = dynamic(
+  () => import("./PlantReportsPrintView").then((mod) => mod.PlantReportsPrintView),
+  { ssr: false, loading: () => null },
+);
 
 const PERIOD_TABS: readonly TabItem[] = [
   { key: "daily", label: "Daily" },
@@ -109,6 +115,7 @@ export function PlantReportsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const today = todayDateOnly();
+  const [printRequested, setPrintRequested] = useState(false);
 
   const period = (searchParams.get("period") as Period) || "daily";
   const anchor = searchParams.get("date") ?? today;
@@ -141,6 +148,26 @@ export function PlantReportsPage() {
       })),
     [report?.breakdown, period],
   );
+
+  useEffect(() => {
+    if (!printRequested) return;
+    const handleAfterPrint = () => setPrintRequested(false);
+    window.addEventListener("afterprint", handleAfterPrint);
+    const timer = window.setTimeout(() => window.print(), 100);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", handleAfterPrint);
+    };
+  }, [printRequested]);
+
+  async function handlePrint() {
+    try {
+      await import("./PlantReportsPrintView");
+      setPrintRequested(true);
+    } catch {
+      toast.error("Could not prepare the print view.");
+    }
+  }
 
   function handleExportCsv() {
     if (!report) return;
@@ -185,208 +212,216 @@ export function PlantReportsPage() {
   const activeFilterCount = (searchParams.get("date") ? 1 : 0) + (departmentId ? 1 : 0);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Factory reports"
-        description="Daily, weekly, and monthly production and quality summaries."
-        actions={
-          <div className="print-hidden flex flex-wrap items-center gap-2">
-            {canExport && (
-              <>
-                <Button variant="secondary" size="sm" onClick={handleExportCsv}>
-                  <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  Export CSV
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => window.print()}>
-                  <Printer className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  Print / Save as PDF
-                </Button>
-              </>
-            )}
-          </div>
-        }
-      />
-
-      <div className="print-hidden space-y-4">
-        <Tabs
-          tabs={PERIOD_TABS}
-          activeKey={period}
-          onChange={(key) => setParam("period", key)}
-          ariaLabel="Report period"
-          variant="pill"
-        />
-        <FilterBar
-          title="Report filters"
-          activeFilterCount={activeFilterCount}
-          onReset={() => router.replace("/plant/reports", { scroll: false })}
-        >
-          <FormField
-            label={period === "monthly" ? "Month" : period === "weekly" ? "Week of" : "Date"}
-            htmlFor="report-date"
-          >
-            <Input
-              id="report-date"
-              type={period === "monthly" ? "month" : "date"}
-              value={period === "monthly" ? anchor.slice(0, 7) : anchor}
-              onChange={(event) => {
-                const value = event.target.value;
-                setParam("date", period === "monthly" && value ? `${value}-01` : value || null);
-              }}
-              className="sm:w-44"
-            />
-          </FormField>
-          <div className="w-full sm:w-56">
-            <Select
-              label="Department"
-              hideLabel
-              value={departmentId}
-              onChange={(event) => setParam("department_id", event.target.value)}
-              options={[
-                { value: "", label: "All departments" },
-                ...(departments.data ?? []).map((dept) => ({
-                  value: dept.id,
-                  label: dept.name,
-                })),
-              ]}
-            />
-          </div>
-        </FilterBar>
-      </div>
-
-      {reportQuery.isLoading ? (
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-          <TableSkeleton rows={6} />
-        </div>
-      ) : reportQuery.error ? (
-        <div className="glass-card rounded-3xl p-8">
-          <ErrorState
-            description="Unable to load the factory report."
-            onRetry={() => void reportQuery.refetch()}
-          />
-        </div>
-      ) : !report ? (
-        <div className="glass-card rounded-3xl p-8">
-          <EmptyState
-            title="No report data"
-            description="No data is available for the selected period."
-          />
-        </div>
-      ) : (
-        <div className="space-y-6">
-          <p className="text-sm text-[#666157]">
-            {formatDateOnly(report.date_from)} – {formatDateOnly(report.date_to)} ·{" "}
-            {report.period.charAt(0).toUpperCase() + report.period.slice(1)} report
-          </p>
-
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard
-              label="Production"
-              value={`${formatNumber(report.totals.actual)} / ${formatNumber(report.totals.target)}`}
-              hint="Actual / target units"
-            />
-            <StatCard
-              label="Efficiency"
-              value={formatPercent(report.totals.efficiency_percent)}
-              hint="Actual vs target"
-            />
-            <StatCard
-              label="QC pass rate"
-              value={formatPercent(report.totals.pass_rate)}
-              hint={`${formatNumber(report.totals.inspected_units)} units inspected`}
-            />
-            <StatCard
-              label="Defective units"
-              value={formatNumber(report.totals.defective_units)}
-              hint={`${formatNumber(report.totals.low_stock_items)} low-stock items`}
-            />
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            <ChartCard
-              title="Production breakdown"
-              description={`${report.period} target vs actual`}
-            >
-              {report.breakdown.some((row) => row.target > 0 || row.actual > 0) ? (
-                <div className="h-64">
-                  <TargetVsActualChart data={chartData} />
-                </div>
-              ) : (
-                <EmptyState
-                  title="No production in this period"
-                  description="Adjust the period or department filter."
-                />
+    <>
+      <div className="print-hidden space-y-6">
+        <PageHeader
+          title="Factory reports"
+          description="Daily, weekly, and monthly production and quality summaries."
+          actions={
+            <div className="print-hidden flex flex-wrap items-center gap-2">
+              {canExport && (
+                <>
+                  <Button variant="secondary" size="sm" onClick={handleExportCsv}>
+                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    Export CSV
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handlePrint()}
+                    disabled={!report}
+                  >
+                    <Printer className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    Print / Save as PDF
+                  </Button>
+                </>
               )}
-            </ChartCard>
+            </div>
+          }
+        />
+
+        <div className="print-hidden space-y-4">
+          <Tabs
+            tabs={PERIOD_TABS}
+            activeKey={period}
+            onChange={(key) => setParam("period", key)}
+            ariaLabel="Report period"
+            variant="pill"
+          />
+          <FilterBar
+            title="Report filters"
+            activeFilterCount={activeFilterCount}
+            onReset={() => router.replace("/plant/reports", { scroll: false })}
+          >
+            <FormField
+              label={period === "monthly" ? "Month" : period === "weekly" ? "Week of" : "Date"}
+              htmlFor="report-date"
+            >
+              <Input
+                id="report-date"
+                type={period === "monthly" ? "month" : "date"}
+                value={period === "monthly" ? anchor.slice(0, 7) : anchor}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setParam("date", period === "monthly" && value ? `${value}-01` : value || null);
+                }}
+                className="sm:w-44"
+              />
+            </FormField>
+            <div className="w-full sm:w-56">
+              <Select
+                label="Department"
+                hideLabel
+                value={departmentId}
+                onChange={(event) => setParam("department_id", event.target.value)}
+                options={[
+                  { value: "", label: "All departments" },
+                  ...(departments.data ?? []).map((dept) => ({
+                    value: dept.id,
+                    label: dept.name,
+                  })),
+                ]}
+              />
+            </div>
+          </FilterBar>
+        </div>
+
+        {reportQuery.isLoading ? (
+          <div className="space-y-6">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <CardSkeleton />
+              <CardSkeleton />
+              <CardSkeleton />
+              <CardSkeleton />
+            </div>
+            <TableSkeleton rows={6} />
+          </div>
+        ) : reportQuery.error ? (
+          <div className="glass-card rounded-3xl p-8">
+            <ErrorState
+              description="Unable to load the factory report."
+              onRetry={() => void reportQuery.refetch()}
+            />
+          </div>
+        ) : !report ? (
+          <div className="glass-card rounded-3xl p-8">
+            <EmptyState
+              title="No report data"
+              description="No data is available for the selected period."
+            />
+          </div>
+        ) : (
+          <div className="space-y-6">
+            <p className="text-sm text-[#666157]">
+              {formatDateOnly(report.date_from)} – {formatDateOnly(report.date_to)} ·{" "}
+              {report.period.charAt(0).toUpperCase() + report.period.slice(1)} report
+            </p>
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatCard
+                label="Production"
+                value={`${formatNumber(report.totals.actual)} / ${formatNumber(report.totals.target)}`}
+                hint="Actual / target units"
+              />
+              <StatCard
+                label="Efficiency"
+                value={formatPercent(report.totals.efficiency_percent)}
+                hint="Actual vs target"
+              />
+              <StatCard
+                label="QC pass rate"
+                value={formatPercent(report.totals.pass_rate)}
+                hint={`${formatNumber(report.totals.inspected_units)} units inspected`}
+              />
+              <StatCard
+                label="Defective units"
+                value={formatNumber(report.totals.defective_units)}
+                hint={`${formatNumber(report.totals.low_stock_items)} low-stock items`}
+              />
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ChartCard
+                title="Production breakdown"
+                description={`${report.period} target vs actual`}
+              >
+                {report.breakdown.some((row) => row.target > 0 || row.actual > 0) ? (
+                  <div className="h-64">
+                    <TargetVsActualChart data={chartData} />
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No production in this period"
+                    description="Adjust the period or department filter."
+                  />
+                )}
+              </ChartCard>
+
+              <div className="glass-card rounded-3xl p-6">
+                <h3 className="mb-4 text-lg font-light">Top defect reasons</h3>
+                {report.top_defects.length > 0 ? (
+                  <ul className="space-y-2">
+                    {report.top_defects.map((reason) => (
+                      <li
+                        key={reason.defect_reason}
+                        className="flex items-center justify-between rounded-xl bg-white/50 px-3 py-2 text-sm"
+                      >
+                        <span className="font-light capitalize">
+                          {reason.defect_reason.replace(/_/g, " ")}
+                        </span>
+                        <span className="tabular-nums text-[#666157]">
+                          {formatNumber(reason.defective_units)} units · {reason.inspection_count}{" "}
+                          batches
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    title="No defects recorded"
+                    description="No defective units in this period."
+                  />
+                )}
+              </div>
+            </div>
 
             <div className="glass-card rounded-3xl p-6">
-              <h3 className="mb-4 text-lg font-light">Top defect reasons</h3>
-              {report.top_defects.length > 0 ? (
-                <ul className="space-y-2">
-                  {report.top_defects.map((reason) => (
-                    <li
-                      key={reason.defect_reason}
-                      className="flex items-center justify-between rounded-xl bg-white/50 px-3 py-2 text-sm"
-                    >
-                      <span className="font-light capitalize">
-                        {reason.defect_reason.replace(/_/g, " ")}
-                      </span>
-                      <span className="tabular-nums text-[#666157]">
-                        {formatNumber(reason.defective_units)} units · {reason.inspection_count}{" "}
-                        batches
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+              <h3 className="mb-4 text-lg font-light">Department breakdown</h3>
+              {report.departments.length > 0 ? (
+                <DataTable
+                  columns={departmentColumns}
+                  rows={report.departments}
+                  rowKey={(row) => row.department_id}
+                  caption="Per-department report rows"
+                />
               ) : (
                 <EmptyState
-                  title="No defects recorded"
-                  description="No defective units in this period."
+                  title="No department data"
+                  description="No departments match the selected filters."
+                />
+              )}
+            </div>
+
+            <div className="glass-card rounded-3xl p-6">
+              <h3 className="mb-4 text-lg font-light">Low-stock items</h3>
+              {report.low_stock.length > 0 ? (
+                <DataTable
+                  columns={lowStockColumns}
+                  rows={report.low_stock}
+                  rowKey={(row) => row.id}
+                  caption="Items at or below reorder level"
+                />
+              ) : (
+                <EmptyState
+                  title="No shortages"
+                  description="All items are above their reorder level."
                 />
               )}
             </div>
           </div>
-
-          <div className="glass-card rounded-3xl p-6">
-            <h3 className="mb-4 text-lg font-light">Department breakdown</h3>
-            {report.departments.length > 0 ? (
-              <DataTable
-                columns={departmentColumns}
-                rows={report.departments}
-                rowKey={(row) => row.department_id}
-                caption="Per-department report rows"
-              />
-            ) : (
-              <EmptyState
-                title="No department data"
-                description="No departments match the selected filters."
-              />
-            )}
-          </div>
-
-          <div className="glass-card rounded-3xl p-6">
-            <h3 className="mb-4 text-lg font-light">Low-stock items</h3>
-            {report.low_stock.length > 0 ? (
-              <DataTable
-                columns={lowStockColumns}
-                rows={report.low_stock}
-                rowKey={(row) => row.id}
-                caption="Items at or below reorder level"
-              />
-            ) : (
-              <EmptyState
-                title="No shortages"
-                description="All items are above their reorder level."
-              />
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+      {printRequested && report && <ReportPrintView report={report} period={period} />}
+    </>
   );
 }

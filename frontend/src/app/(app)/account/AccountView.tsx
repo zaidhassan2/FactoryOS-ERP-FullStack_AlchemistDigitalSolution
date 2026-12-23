@@ -43,6 +43,7 @@ export function AccountView() {
     reset,
     watch,
     setError,
+    setFocus,
     formState: { errors },
   } = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordSchema),
@@ -96,14 +97,19 @@ export function AccountView() {
           }
         },
         onError: (error) => {
-          const message = getErrorMessage(error);
-          setSubmitError(message);
-          toast.error(message);
           const fieldErrors = getFieldErrors(error);
+          let firstField: "current_password" | "new_password" | "confirm_password" | null = null;
           for (const field of ["current_password", "new_password", "confirm_password"] as const) {
             if (fieldErrors[field]) {
               setError(field, { type: "server", message: fieldErrors[field] });
+              if (!firstField) firstField = field;
             }
+          }
+          if (firstField) {
+            setSubmitError(null);
+            setFocus(firstField);
+          } else {
+            setSubmitError(getErrorMessage(error));
           }
         },
       },
@@ -162,9 +168,9 @@ export function AccountView() {
             <ProfileRow label="Full name" value={user.full_name} />
             <ProfileRow label="Work email" value={user.email} />
             <ProfileRow label="Role" value={formatRoleLabel(user.role)} />
-            <ProfileRow label="Department" value={user.department_name ?? "Not assigned"} />
-            <ProfileRow label="Line" value={user.line_name ?? "Not assigned"} />
-            <ProfileRow label="Supervisor" value={user.supervisor_name ?? "Not assigned"} />
+            <ProfileRow label="Department" value={user.department_name ?? "—"} />
+            <ProfileRow label="Line" value={user.line_name ?? "—"} />
+            <ProfileRow label="Supervisor" value={user.supervisor_name ?? "—"} />
             <ProfileRow label="Shift" value={formatShift(user.shift)} />
           </dl>
         </section>

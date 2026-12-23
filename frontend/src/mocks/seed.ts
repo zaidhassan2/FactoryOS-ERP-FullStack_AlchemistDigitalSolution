@@ -1,4 +1,5 @@
 import type { MockDatabase } from "@/mocks/types";
+import { mockPasswordDigest } from "@/mocks/password";
 import type {
   AttendanceRecord,
   AuditLog,
@@ -47,6 +48,7 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       name: "Fabrication",
       code: "FAB",
       head_user_id: uuid(3),
+      is_active: true,
       created_at: createdAt,
       updated_at: updatedAt,
     },
@@ -55,6 +57,7 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       name: "Assembly",
       code: "ASM",
       head_user_id: uuid(4),
+      is_active: true,
       created_at: createdAt,
       updated_at: updatedAt,
     },
@@ -63,6 +66,7 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       name: "Packaging",
       code: "PKG",
       head_user_id: null,
+      is_active: true,
       created_at: createdAt,
       updated_at: updatedAt,
     },
@@ -318,15 +322,15 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
     {
       id: uuid(15),
       full_name: "Sohail Abbas",
-      email: "former.worker@factoryos.pk",
+      email: "worker.pkg3@factoryos.pk",
       role: "worker",
       department_id: uuid(103),
       line_id: uuid(203),
       supervisor_id: null,
       shift: "morning",
-      is_active: false,
+      is_active: true,
       must_change_password: false,
-      last_login_at: iso(addDays(now, -45)),
+      last_login_at: iso(addDays(now, -2)),
       created_at: createdAt,
       updated_at: updatedAt,
     },
@@ -525,6 +529,23 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       completed_at: null,
     },
     {
+      id: uuid(504),
+      order_number: "PO-2026-0004",
+      sku_id: uuid(304),
+      department_id: uuid(102),
+      line_id: uuid(202),
+      supervisor_id: uuid(6),
+      batch_code: "ASM-2611-003",
+      target_quantity: 90,
+      due_date: dateOnly(addDays(now, -1)),
+      status: "cancelled",
+      cancel_reason: "Customer revised the specification before production began.",
+      created_by: uuid(4),
+      created_at: iso(addDays(now, -8)),
+      updated_at: iso(addDays(now, -2)),
+      completed_at: null,
+    },
+    {
       id: uuid(503),
       order_number: "PO-2026-0003",
       sku_id: uuid(302),
@@ -690,9 +711,10 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       title: "Conveyor belt slip",
       notes: "Conveyor belt slipped twice during the morning run and needed re-tensioning.",
       status: "open",
-      escalated: false,
-      escalation_note: null,
-      escalated_at: null,
+      escalated: true,
+      escalation_note:
+        "Maintenance is waiting on a replacement tensioner before the line can run at full speed.",
+      escalated_at: iso(addHours(now, -1)),
       resolution_note: null,
       reported_by: uuid(5),
       resolved_by: null,
@@ -784,11 +806,25 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
       details: { batch_code: "BTC-2611-004" },
       created_at: iso(addDays(now, -4)),
     },
+    {
+      id: uuid(1106),
+      actor_id: uuid(4),
+      actor_name: "Bilal Ahmed",
+      actor_role: "dept_head",
+      action: "order.cancelled",
+      table_name: "production_orders",
+      target_id: uuid(504),
+      details: {
+        batch_code: "ASM-2611-003",
+        reason: "Customer revised the specification before production began.",
+      },
+      created_at: iso(addDays(now, -2)),
+    },
   ];
 
   const passwords: Record<string, string> = {};
   for (const user of users) {
-    passwords[user.id] = MOCK_PASSWORD;
+    passwords[user.id] = mockPasswordDigest(MOCK_PASSWORD);
   }
 
   return {
@@ -807,6 +843,7 @@ export function createSeedDatabase(now: Date = new Date()): MockDatabase {
     material_requests,
     line_issues,
     dispatch_logs: [],
+    failed_login_attempts: [],
     passwords,
   };
 }

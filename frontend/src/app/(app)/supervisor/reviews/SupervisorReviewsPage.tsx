@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useSession } from "@/hooks/useAuth";
 import { useReviewQueue, useApproveWorkLog, useRejectWorkLog } from "@/hooks/useSupervisor";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { reviewWorkLogRejectSchema } from "@/lib/validation/supervisor";
 import { applyServerFieldErrors } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api-error";
@@ -175,39 +176,55 @@ const actionColumn: DataTableColumn<WorkLogWithRelations> = {
 };
 
 export function SupervisorReviewsPage() {
-  const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<WorkLogStatus | "">("submitted");
-  const [batch, setBatch] = useState("");
-  const debouncedBatch = useDebouncedValue(batch, 300);
+  const { searchParams, setParams, replaceAll } = useUrlParams();
+  const statusParam = searchParams.get("status");
+  const status: WorkLogStatus | "" =
+    statusParam === null
+      ? "submitted"
+      : statusParam === "all"
+        ? ""
+        : ["submitted", "approved", "rejected"].includes(statusParam)
+          ? (statusParam as WorkLogStatus)
+          : "";
+  const batch = searchParams.get("batch") ?? "";
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const [batchInput, setBatchInput] = useState(batch);
+  const debouncedBatch = useDebouncedValue(batchInput, 300);
+
+  useEffect(() => {
+    setBatchInput(batch);
+  }, [batch]);
+
+  useEffect(() => {
+    const normalized = debouncedBatch.trim();
+    if (normalized !== batch) setParams({ batch: normalized || undefined });
+  }, [debouncedBatch, batch, setParams]);
+
   const query = useReviewQueue({
     page,
     page_size: 20,
     status: status || undefined,
-    batch: debouncedBatch || undefined,
+    batch: batch || undefined,
   });
   const columns = [...baseColumns, actionColumn];
+
+  function clearFilters() {
+    setBatchInput("");
+    replaceAll({});
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Reviews"
         description="Approve or reject submitted worker output. Rejections require a reason."
       />
-      <FilterBar
-        activeFilterCount={(status ? 1 : 0) + (batch ? 1 : 0)}
-        onReset={() => {
-          setStatus("");
-          setBatch("");
-          setPage(1);
-        }}
-      >
+      <FilterBar activeFilterCount={(status ? 1 : 0) + (batch ? 1 : 0)} onReset={clearFilters}>
         <FormField label="Search batch" htmlFor="review-batch">
           <Input
             id="review-batch"
-            value={batch}
-            onChange={(event) => {
-              setBatch(event.target.value);
-              setPage(1);
-            }}
+            value={batchInput}
+            onChange={(event) => setBatchInput(event.target.value)}
             placeholder="Batch code"
           />
         </FormField>
@@ -216,10 +233,9 @@ export function SupervisorReviewsPage() {
           label="Status"
           id="review-status"
           value={status}
-          onChange={(event) => {
-            setStatus(event.target.value as WorkLogStatus | "");
-            setPage(1);
-          }}
+          onChange={(event) =>
+            setParams({ status: event.target.value === "" ? "all" : event.target.value })
+          }
           options={[
             { value: "", label: "All statuses" },
             { value: "submitted", label: "Pending review" },
@@ -244,7 +260,7 @@ export function SupervisorReviewsPage() {
         totalPages={query.data?.total_pages ?? 0}
         total={query.data?.total ?? 0}
         pageSize={20}
-        onPageChange={setPage}
+        onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
       />
     </div>
   );

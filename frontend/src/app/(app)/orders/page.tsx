@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/ui/Skeletons";
 import { OrdersListPage } from "./OrdersListPage";
 
 export const metadata: Metadata = {
@@ -7,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function OrdersPage() {
-  return <OrdersListPage />;
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <OrdersListPage />
+    </Suspense>
+  );
 }

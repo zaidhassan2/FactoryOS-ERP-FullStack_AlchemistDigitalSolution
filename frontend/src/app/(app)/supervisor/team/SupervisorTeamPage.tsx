@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { useSession } from "@/hooks/useAuth";
 import { useLineTeam, useSupervisorLines } from "@/hooks/useSupervisor";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { todayDateOnly } from "@/lib/dates";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
@@ -45,7 +45,9 @@ export function SupervisorTeamPage() {
   const user = useSession().data;
   const linesQuery = useSupervisorLines();
   const lineId = user?.line_id ?? linesQuery.data?.items[0]?.id ?? "";
-  const [shift, setShift] = useState("");
+  const { searchParams, setParams } = useUrlParams();
+  const shiftParam = searchParams.get("shift") ?? "";
+  const shift = ["morning", "evening", "night"].includes(shiftParam) ? shiftParam : "";
   const query = useLineTeam(lineId, todayDateOnly(), shift || undefined, {
     enabled: Boolean(lineId),
   });
@@ -60,7 +62,7 @@ export function SupervisorTeamPage() {
             label="Filter by shift"
             id="team-shift"
             value={shift}
-            onChange={(event) => setShift(event.target.value)}
+            onChange={(event) => setParams({ shift: event.target.value || undefined })}
             options={[
               { value: "", label: "All shifts" },
               { value: "morning", label: "Morning" },

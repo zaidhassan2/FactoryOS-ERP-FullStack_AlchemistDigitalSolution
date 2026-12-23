@@ -1,6 +1,9 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { getImageSlot } from "@/data/imageSlots";
+import { useImageSlotAsset } from "@/hooks/useImageSlotAsset";
 import { cn } from "@/lib/utils";
 
 type BrandLogoVariant = "full" | "mark";
@@ -42,16 +45,19 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const slotId = variant === "full" ? "brand-logo-full" : "brand-logo-mark";
   const slot = getImageSlot(slotId);
+  const { url, available, markUnavailable } = useImageSlotAsset(slotId);
   const mark = MARK_DIMENSIONS[size];
   const toneClass = tone === "dark" ? "text-[#1A1A1A]" : "text-[#F7F4ED]";
 
-  const content = slot.src ? (
+  const content = available ? (
     <Image
-      src={slot.src}
+      src={url}
       alt={slot.alt}
       width={variant === "full" ? 480 : 128}
       height={variant === "full" ? 120 : 128}
       priority
+      unoptimized
+      onError={markUnavailable}
       className={cn(
         "w-auto object-contain",
         variant === "full"

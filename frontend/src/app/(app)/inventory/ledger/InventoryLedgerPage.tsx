@@ -15,6 +15,7 @@ import {
   type CreateDispatchLogFormValues,
   type CreateDispatchLogPayload,
 } from "@/lib/validation/inventory";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { applyServerFieldErrors } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api-error";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -249,17 +250,21 @@ function DispatchForm() {
 }
 
 export function InventoryLedgerPage() {
-  const [tab, setTab] = useState<"movements" | "dispatches">("movements");
-  const [movementPage, setMovementPage] = useState(1);
-  const [dispatchPage, setDispatchPage] = useState(1);
-  const [movementType, setMovementType] = useState<StockMovementType | "">("");
+  const { searchParams, setParams } = useUrlParams();
+  const tab: "movements" | "dispatches" =
+    searchParams.get("tab") === "dispatches" ? "dispatches" : "movements";
+  const movementTypeParam = searchParams.get("movement_type") ?? "";
+  const movementType: StockMovementType | "" = ["in", "out"].includes(movementTypeParam)
+    ? (movementTypeParam as StockMovementType)
+    : "";
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
 
   const movements = useStockMovements({
-    page: movementPage,
+    page,
     page_size: 20,
     movement_type: movementType || undefined,
   });
-  const dispatches = useDispatchLogs({ page: dispatchPage, page_size: 20 });
+  const dispatches = useDispatchLogs({ page, page_size: 20 });
 
   return (
     <div className="space-y-6">
@@ -274,7 +279,7 @@ export function InventoryLedgerPage() {
           { key: "dispatches", label: "Dispatch log" },
         ]}
         activeKey={tab}
-        onChange={(key) => setTab(key as "movements" | "dispatches")}
+        onChange={(key) => setParams({ tab: key === "movements" ? undefined : key })}
         ariaLabel="Ledger types"
         variant="pill"
       />
@@ -282,20 +287,14 @@ export function InventoryLedgerPage() {
         <>
           <FilterBar
             activeFilterCount={movementType ? 1 : 0}
-            onReset={() => {
-              setMovementType("");
-              setMovementPage(1);
-            }}
+            onReset={() => setParams({ movement_type: undefined })}
           >
             <Select
               hideLabel
               label="Movement type"
               id="movement-type"
               value={movementType}
-              onChange={(event) => {
-                setMovementType(event.target.value as StockMovementType | "");
-                setMovementPage(1);
-              }}
+              onChange={(event) => setParams({ movement_type: event.target.value || undefined })}
               options={[
                 { value: "", label: "All types" },
                 { value: "in", label: "In" },
@@ -315,11 +314,11 @@ export function InventoryLedgerPage() {
             caption="Stock movements"
           />
           <Pagination
-            page={movementPage}
+            page={page}
             totalPages={movements.data?.total_pages ?? 0}
             total={movements.data?.total ?? 0}
             pageSize={20}
-            onPageChange={setMovementPage}
+            onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
           />
         </>
       ) : (
@@ -336,11 +335,11 @@ export function InventoryLedgerPage() {
             caption="Dispatch log"
           />
           <Pagination
-            page={dispatchPage}
+            page={page}
             totalPages={dispatches.data?.total_pages ?? 0}
             total={dispatches.data?.total ?? 0}
             pageSize={20}
-            onPageChange={setDispatchPage}
+            onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
           />
         </>
       )}

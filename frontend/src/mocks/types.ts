@@ -29,6 +29,12 @@ export interface MockHandlerResponse {
   body: unknown;
 }
 
+export interface FailedLoginAttempt {
+  id: string;
+  email: string;
+  attempted_at: string;
+}
+
 export interface MockDatabase {
   departments: Department[];
   users: User[];
@@ -45,5 +51,6 @@ export interface MockDatabase {
   material_requests: MaterialRequest[];
   line_issues: LineIssue[];
   dispatch_logs: DispatchLog[];
+  failed_login_attempts: FailedLoginAttempt[];
   passwords: Record<string, string>;
 }
