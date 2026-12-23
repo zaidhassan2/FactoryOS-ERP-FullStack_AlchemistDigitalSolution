@@ -125,7 +125,7 @@ All paths are under the same-origin `/api` proxy unless noted. "Allowed roles" i
 | `PATCH /users/{id}/assignment` | dept_head (own dept), admin | `/department/lines` reassign modal |
 | `GET /admin/summary` | admin | `/admin` overview cards/role mix |
 | `GET /audit-logs` | admin | `/admin/audit` table, export, `/admin` recent activity |
-| `GET /production-orders` | admin, dept_head (own dept), supervisor (assigned/own line), plant_manager (read-only) | orders list, supervisor/dashboard pickers |
+| `GET /production-orders` | admin, dept_head (own dept), supervisor (assigned/own line), plant_manager (read-only), worker (own assignments) | orders list, supervisor/dashboard pickers |
 | `GET /production-orders/batch-preview` | admin, dept_head | `/orders/new` |
 | `POST /production-orders` | admin, dept_head (own dept) | `/orders/new` |
 | `GET /production-orders/{id}` | admin, dept_head (own dept), supervisor (assigned), plant_manager (read-only) | `/orders/[id]` |
@@ -134,25 +134,40 @@ All paths are under the same-origin `/api` proxy unless noted. "Allowed roles" i
 | `GET /production-orders/{id}/material-requests` | order viewers | `/orders/[id]` detail tab |
 | `GET /production-orders/{id}/qc-inspections` | order viewers | `/orders/[id]` detail tab |
 | `GET /production-orders/{id}/stock-movements` | order viewers | `/orders/[id]` detail tab |
-| `GET /lines/{id}/summary` | supervisor (assigned line), admin | `/supervisor` dashboard |
-| `GET /lines/{id}/team` | supervisor (assigned line), admin | `/supervisor/team`, assignment picker |
-| `GET /assignments`, `POST /assignments` | supervisor (own line), admin | `/supervisor/assignments` |
-| `GET /work-logs` | supervisor (own line), admin | `/supervisor/reviews`, supervisor dashboard |
+| `GET /lines/{id}/summary` | supervisor (own line), dept_head (own dept), plant_manager, admin | `/supervisor` dashboard |
+| `GET /lines/{id}/team` | supervisor (own line), dept_head (own dept), plant_manager, admin | `/supervisor/team`, assignment picker |
+| `GET /assignments` | supervisor (own line), dept_head (own dept), plant_manager, admin | `/supervisor/assignments`, order detail |
+| `POST /assignments` | supervisor (own line), admin | `/supervisor/assignments` |
+| `GET /work-logs` | supervisor (own line), qc_inspector, dept_head, plant_manager, admin | `/supervisor/reviews`, supervisor dashboard, QC/order views |
 | `POST /work-logs/{id}/approve`, `POST /work-logs/{id}/reject` | supervisor (own line), admin | `/supervisor/reviews` |
 | `POST /work-logs` | worker (self) | `/worker/output` |
 | `GET /worker/submissions` | worker (self) | `/worker`, `/worker/output` |
 | `GET /worker/shift` | worker (self) | `/worker`, `/worker/hours` |
 | `GET /worker/tasks`, `PATCH /worker/tasks/{id}/complete` | worker (self) | `/worker`, `/worker/tasks` |
 | `POST /attendance/clock-in`, `POST /attendance/clock-out`, `GET /attendance/me`, `POST /attendance/me/manual` | worker (self) | `/worker`, `/worker/hours` |
-| `GET /material-requests`, `POST /material-requests` | supervisor (own line), admin; inventory sees all; dept_head view | supervisor requests, inventory requests, order detail |
+| `GET /material-requests` | supervisor (own line), dept_head, plant_manager, inventory_manager, admin | supervisor requests, inventory requests, order detail |
+| `POST /material-requests` | supervisor (own line), admin | supervisor requests |
 | `POST /material-requests/{id}/approve`, `.../reject`, `.../issue` | inventory_manager, admin | `/inventory/requests` |
-| `GET /line-issues`, `POST /line-issues` | supervisor (own line), admin; dept_head scoped | supervisor requests, department lines, plant overview |
+| `GET /line-issues` | supervisor (own line), dept_head (own dept), plant_manager, admin | supervisor requests, department lines, plant overview |
+| `POST /line-issues` | supervisor (own line), admin | supervisor requests |
 | `POST /line-issues/{id}/escalate` | supervisor (own line), admin | `/supervisor/requests` |
 | `POST /line-issues/{id}/resolve` | supervisor (own line), dept_head (own dept), admin | `/supervisor/requests`, `/department/lines` |
 | `GET /departments/{id}/overview`, `GET /departments/{id}/people` | dept_head (own dept), admin | `/department`, `/department/lines` |
-| `GET /qc/summary`, `GET /qc/queue`, `GET /qc/queue/{logId}`, `POST /qc/inspections`, `GET /qc/inspections`, `GET /qc/defect-trend`, `GET /qc/top-defects` | qc_inspector, admin | `/qc`, `/qc/inspect/[logId]`, `/qc/history` |
-| `GET /inventory/summary`, `GET /inventory/items`, `POST /inventory/items/{id}/receive`, `GET /inventory/receiving-queue`, `POST /inventory/receiving`, `GET /stock-movements`, `GET /dispatch-logs`, `POST /dispatch-logs` | inventory_manager, admin (plant_manager has GET-only `inventory.view` for `/inventory/items`) | `/inventory`, stock, requests, ledger |
-| `GET /analytics/factory-overview`, `GET /analytics/target-vs-actual`, `GET /analytics/defect-trend`, `GET /analytics/material-usage` | plant_manager, admin (material usage also dept_head own dept) | `/plant`, `/admin`, `/department` |
+| `GET /qc/summary`, `GET /qc/queue`, `GET /qc/queue/{logId}` | qc_inspector, plant_manager, admin | `/qc`, `/qc/inspect/[logId]`, plant overview |
+| `POST /qc/inspections` | qc_inspector, admin | `/qc/inspect/[logId]` |
+| `GET /qc/inspections` | qc_inspector, dept_head, supervisor, inventory_manager, plant_manager, admin | `/qc/history`, order detail |
+| `GET /qc/defect-trend` | qc_inspector, dept_head, supervisor, plant_manager, admin | `/qc`, plant overview |
+| `GET /qc/top-defects` | qc_inspector, dept_head, plant_manager, admin | `/qc`, plant overview |
+| `GET /inventory/summary` | inventory_manager, plant_manager, admin | `/inventory`, plant overview |
+| `GET /inventory/items` | inventory_manager, plant_manager, supervisor, admin | `/inventory/stock`, order forms |
+| `POST /inventory/items/{id}/receive` | inventory_manager, admin | `/inventory/stock` receive supply |
+| `GET /inventory/receiving-queue` | inventory_manager, admin | `/inventory`, `/inventory/requests` |
+| `POST /inventory/receiving` | inventory_manager, admin | `/inventory/requests` receive finished goods |
+| `GET /stock-movements` | inventory_manager, plant_manager, admin | `/inventory/ledger`, order detail |
+| `GET /dispatch-logs` | inventory_manager, plant_manager, admin | `/inventory/ledger` |
+| `POST /dispatch-logs` | inventory_manager, admin | `/inventory/ledger` |
+| `GET /analytics/factory-overview`, `GET /analytics/target-vs-actual`, `GET /analytics/defect-trend` | plant_manager, admin | `/plant`, `/admin` |
+| `GET /analytics/material-usage` | dept_head (own dept), plant_manager, admin | department dashboard (backend-only endpoint; not in mock) |
 | `GET /reports/factory` | plant_manager, admin | `/plant/reports` |
 | `GET /dev/mock/accounts`, `POST /dev/mock/switch`, `POST /dev/mock/reset` | mock-only, development only (not real backend contract) | login demo disclosure, dev controls |
 | `HEAD/GET /media/image-slots/[id]` | public local Next route handler (not `/api`) | image slot placeholders/drop-in PNGs |

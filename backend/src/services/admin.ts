@@ -476,10 +476,7 @@ function handleReactivateUser(context: FeatureRequestContext, userId: string): B
   return ok(toUserWithRelations(db, target));
 }
 
-function handleResetUserPassword(
-  context: FeatureRequestContext,
-  userId: string,
-): BackendResponse {
+function handleResetUserPassword(context: FeatureRequestContext, userId: string): BackendResponse {
   const { db, user } = context;
   const target = db.users.find((item) => item.id === userId);
   if (!target) return fail(404, "NOT_FOUND", "User not found.");

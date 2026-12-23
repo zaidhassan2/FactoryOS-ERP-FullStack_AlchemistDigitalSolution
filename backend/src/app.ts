@@ -1,4 +1,6 @@
+import "dotenv/config";
 import express from "express";
+import helmet from "helmet";
 import type { NextFunction, Request, Response } from "express";
 import {
   authenticateForApi,
@@ -9,18 +11,45 @@ import {
   handleLogout,
   handleSession,
 } from "./services/auth";
+import { getEnv } from "./env";
+import { logger, requestId } from "./lib/logger";
+import { queryDatabase } from "./services/database";
 
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
+app.use(helmet());
+
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const id = requestId();
+  res.setHeader("x-request-id", id);
+  const start = Date.now();
+  res.on("finish", () => {
+    logger.info(
+      {
+        requestId: id,
+        method: req.method,
+        path: req.path,
+        status: res.statusCode,
+        durationMs: Date.now() - start,
+      },
+      "request",
+    );
+  });
+  next();
+});
+
+app.get("/health", async (_req: Request, res: Response) => {
+  try {
+    await queryDatabase("SELECT 1");
+    res.status(200).json({ status: "ok", db: "up" });
+  } catch {
+    res.status(503).json({ status: "degraded", db: "down" });
+  }
+});
 
 function allowedOrigins(): string[] {
-  const configured =
-    process.env.FRONTEND_ORIGIN?.trim() || "http://localhost:3000,http://localhost:3001";
-  return configured
-    .split(",")
-    .map((value) => value.trim())
-    .filter((value) => value.length > 0);
+  return getEnv().frontendOrigins;
 }
 
 app.use((req: Request, res: Response, next: NextFunction) => {
@@ -53,7 +82,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "100kb" }));
 
 function sendResponse(res: Response, response: { status: number; body: unknown }): void {
   res.status(response.status);
@@ -75,14 +104,17 @@ function route(handler: AsyncRoute) {
 function isKnownApiRoute(method: string, path: string): boolean {
   const normalized = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
   if (normalized === "/departments" || normalized.startsWith("/departments/")) return true;
-  if (normalized === "/production-lines" || normalized.startsWith("/production-lines/")) return true;
+  if (normalized === "/production-lines" || normalized.startsWith("/production-lines/"))
+    return true;
   if (normalized === "/skus" || normalized.startsWith("/skus/")) return true;
   if (normalized === "/users" || normalized.startsWith("/users/")) return true;
-  if (normalized === "/production-orders" || normalized.startsWith("/production-orders/")) return true;
+  if (normalized === "/production-orders" || normalized.startsWith("/production-orders/"))
+    return true;
   if (normalized.startsWith("/lines/")) return true;
   if (normalized === "/assignments" || normalized.startsWith("/assignments/")) return true;
   if (normalized === "/work-logs" || normalized.startsWith("/work-logs/")) return true;
-  if (normalized === "/material-requests" || normalized.startsWith("/material-requests/")) return true;
+  if (normalized === "/material-requests" || normalized.startsWith("/material-requests/"))
+    return true;
   if (normalized === "/line-issues" || normalized.startsWith("/line-issues/")) return true;
   if (normalized.startsWith("/worker/")) return true;
   if (normalized.startsWith("/attendance/")) return true;
@@ -136,8 +168,18 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     });
     return;
   }
-  const message = error instanceof Error ? error.message : "Unexpected error";
-  console.error(`API request failed: ${message}`);
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "type" in error &&
+    (error as { type?: string }).type === "entity.too.large"
+  ) {
+    res.status(413).json({
+      error: { code: "PAYLOAD_TOO_LARGE", message: "Request body is too large." },
+    });
+    return;
+  }
+  logger.error({ err: error }, "API request failed");
   if (res.headersSent) return;
   res.status(500).json({
     error: {

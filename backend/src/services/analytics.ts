@@ -261,9 +261,7 @@ function consistencyCheck(db: AppDatabase, date: string): void {
   }
 }
 
-export function handleAnalyticsFactoryOverview(
-  context: FeatureRequestContext,
-): BackendResponse {
+export function handleAnalyticsFactoryOverview(context: FeatureRequestContext): BackendResponse {
   const { request, db, user } = context;
   if (!ANALYTICS_ROLES.includes(user.role as (typeof ANALYTICS_ROLES)[number])) {
     return fail(403, "FORBIDDEN", "You do not have access to factory analytics.");
@@ -527,28 +525,34 @@ export function handleAnalyticsMaterialUsage(context: FeatureRequestContext): Ba
   if (departmentId && !db.departments.some((department) => department.id === departmentId)) {
     return fail(404, "NOT_FOUND", "Department not found.");
   }
-  const totals = new Map<string, { inventory_item_id: string; item_name: string; unit: string; quantity_issued: number }>();
+  const totals = new Map<
+    string,
+    { inventory_item_id: string; item_name: string; unit: string; quantity_issued: number }
+  >();
   for (const materialRequest of db.material_requests) {
     if (materialRequest.status !== "issued") continue;
     const createdDate = materialRequest.created_at.slice(0, 10);
     if (createdDate < dateFrom || createdDate > dateTo) continue;
-    const order = db.production_orders.find((item) => item.id === materialRequest.production_order_id);
+    const order = db.production_orders.find(
+      (item) => item.id === materialRequest.production_order_id,
+    );
     if (!order) continue;
     if (departmentId && order.department_id !== departmentId) continue;
     const item = db.inventory_items.find((entry) => entry.id === materialRequest.inventory_item_id);
     if (!item) continue;
-    const current =
-      totals.get(item.id) ?? {
-        inventory_item_id: item.id,
-        item_name: item.name,
-        unit: item.unit,
-        quantity_issued: 0,
-      };
+    const current = totals.get(item.id) ?? {
+      inventory_item_id: item.id,
+      item_name: item.name,
+      unit: item.unit,
+      quantity_issued: 0,
+    };
     current.quantity_issued += materialRequest.quantity_issued;
     totals.set(item.id, current);
   }
-  const items = Array.from(totals.values()).sort((a, b) =>
-    a.item_name.localeCompare(b.item_name) || a.inventory_item_id.localeCompare(b.inventory_item_id),
+  const items = Array.from(totals.values()).sort(
+    (a, b) =>
+      a.item_name.localeCompare(b.item_name) ||
+      a.inventory_item_id.localeCompare(b.inventory_item_id),
   );
   return ok({ items });
 }

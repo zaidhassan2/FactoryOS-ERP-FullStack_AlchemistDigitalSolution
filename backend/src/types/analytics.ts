@@ -115,6 +115,6 @@ export interface FactoryReportResponse {
     defect_reason: string;
     defective_units: number;
     inspection_count: number;
-    }>;
+  }>;
   low_stock: InventoryItemWithRelations[];
 }

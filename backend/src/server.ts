@@ -1,8 +1,14 @@
+import "dotenv/config";
 import app from "./app";
+import { getEnv } from "./env";
+import { logger } from "./lib/logger";
 
-const port = Number(process.env.PORT ?? 4000);
+getEnv();
+
+const env = getEnv();
+const port = env.PORT;
 const server = app.listen(port, () => {
-  console.log(`FactoryOS backend listening on port ${port}`);
+  logger.info({ port }, "FactoryOS backend listening");
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

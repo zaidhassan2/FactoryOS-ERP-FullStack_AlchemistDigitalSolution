@@ -1,23 +1,14 @@
 import crypto from "node:crypto";
 import type { Request, Response } from "express";
 import type pg from "pg";
-import {
-  getPool,
-  loadDatabase,
-  queryDatabase,
-  runDatabaseRequest,
-} from "./database";
+import { getPool, queryDatabase, runDatabaseRequest } from "./database";
 import type { BackendResponse } from "./database-types";
-import {
-  loginSchema,
-  passwordChangePayloadSchema,
-} from "../lib/validation";
-import { getHomeRoute, ROLE_KEYS, ROLE_LABELS } from "../lib/rbac";
+import { loginSchema, passwordChangePayloadSchema } from "../lib/validation";
+import { getHomeRoute } from "../lib/rbac";
 import { SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from "../env";
 import type { SessionUser, AuthSessionResponse, LoginResponse } from "../types/api";
 import type { RoleKey, User } from "../types/domain";
 import { passwordDigest, verifyPassword } from "./password";
-import { toUserWithRelations } from "./features";
 
 const LOGIN_WINDOW_MINUTES = 15;
 const LOGIN_MAX_FAILURES = 5;
@@ -122,6 +113,7 @@ interface SessionRow {
   session_id: string;
   csrf_token: string;
   expires_at: string;
+  last_seen_at: string;
 }
 
 export async function findSessionByToken(token: string | null): Promise<SessionContext | null> {
@@ -129,7 +121,7 @@ export async function findSessionByToken(token: string | null): Promise<SessionC
   const result = await queryDatabase<SessionRow>(
     `SELECT u.id, u.full_name, u.email, u.role, u.department_id, u.line_id, u.supervisor_id,
             u.shift, u.is_active, u.must_change_password, u.last_login_at, u.created_at, u.updated_at,
-            s.id AS session_id, s.csrf_token, s.expires_at
+            s.id AS session_id, s.csrf_token, s.expires_at, s.last_seen_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active = true
@@ -138,6 +130,9 @@ export async function findSessionByToken(token: string | null): Promise<SessionC
   );
   const row = result.rows[0];
   if (!row) return null;
+  if (Date.now() - new Date(row.last_seen_at).getTime() > 60_000) {
+    await queryDatabase("UPDATE sessions SET last_seen_at = now() WHERE id = $1", [row.session_id]);
+  }
   const user: User = {
     id: row.id,
     full_name: row.full_name,
@@ -167,7 +162,10 @@ export async function getSessionFromRequest(req: Request): Promise<SessionContex
   return findSessionByToken(token);
 }
 
-async function fetchSessionUser(client: pg.PoolClient | pg.Pool, userId: string): Promise<SessionUser | null> {
+async function fetchSessionUser(
+  client: pg.PoolClient | pg.Pool,
+  userId: string,
+): Promise<SessionUser | null> {
   const result = await client.query<{
     id: string;
     full_name: string;
@@ -274,10 +272,7 @@ function timingSafeTokenEquals(left: string, right: string): boolean {
   return crypto.timingSafeEqual(leftBuffer, rightBuffer);
 }
 
-export function isCsrfValidForRequest(
-  req: Request,
-  session: SessionContext | null,
-): boolean {
+export function isCsrfValidForRequest(req: Request, session: SessionContext | null): boolean {
   const header = req.header("x-csrf-token") ?? "";
   if (!header) return false;
   if (session) {
@@ -289,14 +284,16 @@ export function isCsrfValidForRequest(
 async function createSession(
   client: pg.PoolClient,
   userId: string,
+  meta: { ip: string | null; userAgent: string | null },
 ): Promise<{ token: string; csrfToken: string }> {
   const token = crypto.randomBytes(32).toString("hex");
   const csrfToken = crypto.randomBytes(24).toString("hex");
   const tokenHash = sessionTokenHash(token);
+  const userAgent = meta.userAgent ? meta.userAgent.slice(0, 300) : null;
   await client.query(
-    `INSERT INTO sessions (user_id, token_hash, csrf_token, expires_at)
-     VALUES ($1, $2, $3, now() + make_interval(secs => $4))`,
-    [userId, tokenHash, csrfToken, SESSION_MAX_AGE_SECONDS],
+    `INSERT INTO sessions (user_id, token_hash, csrf_token, expires_at, last_seen_at, user_agent, ip)
+     VALUES ($1, $2, $3, now() + make_interval(secs => $4), now(), $5, $6)`,
+    [userId, tokenHash, csrfToken, SESSION_MAX_AGE_SECONDS, userAgent, meta.ip],
   );
   return { token, csrfToken };
 }
@@ -365,7 +362,7 @@ export async function handleLogin(req: Request, res: Response): Promise<void> {
     const passwordMatches = await verifyPassword(parsed.data.password, storedHash);
     if (!row || !row.is_active || !passwordMatches) {
       await client.query(
-        `INSERT INTO login_attempts (email, ip_address, success)
+        `INSERT INTO login_attempts (email, ip, success)
          VALUES ($1, $2, false)`,
         [email, ip],
       );
@@ -380,7 +377,10 @@ export async function handleLogin(req: Request, res: Response): Promise<void> {
       now,
       row.id,
     ]);
-    const { token } = await createSession(client, row.id);
+    const { token } = await createSession(client, row.id, {
+      ip,
+      userAgent: (req.headers["user-agent"] as string | undefined) ?? null,
+    });
     const sessionUser = await fetchSessionUser(client, row.id);
     if (!sessionUser) {
       await client.query("ROLLBACK");
@@ -484,7 +484,10 @@ export async function handleChangePassword(req: Request, res: Response): Promise
       [newHash, now, session.userId],
     );
     await client.query("DELETE FROM sessions WHERE user_id = $1", [session.userId]);
-    const { token } = await createSession(client, session.userId);
+    const { token } = await createSession(client, session.userId, {
+      ip: requestIp(req),
+      userAgent: (req.headers["user-agent"] as string | undefined) ?? null,
+    });
     await client.query("COMMIT");
     res.setHeader("Set-Cookie", serializeSessionCookie(token));
     res.status(204).end();
@@ -508,11 +511,7 @@ export async function authenticateForApi(
   if (session.user.must_change_password) {
     sendJson(
       res,
-      errorResponse(
-        403,
-        "FORBIDDEN",
-        "You must change your password before using FactoryOS.",
-      ),
+      errorResponse(403, "FORBIDDEN", "You must change your password before using FactoryOS."),
     );
     return null;
   }
@@ -550,7 +549,11 @@ export async function handleApiRequest(
       return errorResponse(401, "UNAUTHENTICATED", "Please sign in again.");
     }
     if (user.must_change_password) {
-      return errorResponse(403, "FORBIDDEN", "You must change your password before using FactoryOS.");
+      return errorResponse(
+        403,
+        "FORBIDDEN",
+        "You must change your password before using FactoryOS.",
+      );
     }
     const context = { request, db, user };
     if (isAdminRoute(request.method, request.path)) {

@@ -42,7 +42,23 @@ npm run build           # compile to dist/ with strict TypeScript
 npm start               # run dist/src/server.js
 npm run typecheck       # tsc --noEmit
 npm run generate:seed   # regenerate ../supabase/seed.sql from SEED_DEMO_PASSWORD
+npm run lint            # eslint (typescript-eslint recommended)
+npm run format          # prettier --write src/scripts/api
 ```
+
+## Verification scripts
+
+Both scripts require a running backend (`npm run dev`) and a seeded database:
+
+```bash
+# Full lifecycle + auth/RBAC/error-envelope smoke test (42 checks)
+BASE_URL=http://localhost:4000 DEMO_PASSWORD='...' npx tsx scripts/smoke.ts
+
+# Route x role authorization matrix (283 checks)
+BASE_URL=http://localhost:4000 DEMO_PASSWORD='...' npx tsx scripts/rbac-matrix.ts
+```
+
+`DEMO_PASSWORD` is the seeded demo password (see `docs/DEMO_ACCOUNTS.md`). The smoke test mutates data (creates an order, submits output, changes and restores a worker password, creates/deactivates a temp user), so re-run `supabase/seed.sql` afterwards for a clean slate. `GET /health` returns `{ "status": "ok", "db": "up" }` or `503 { "status": "degraded" }`.
 
 ## Deploying to Vercel
 
