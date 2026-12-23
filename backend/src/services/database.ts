@@ -1,9 +1,5 @@
 import pg from "pg";
-import type {
-  AppDatabase,
-  BackendResponse,
-  FailedLoginAttempt,
-} from "./database-types";
+import type { AppDatabase, BackendResponse, FailedLoginAttempt } from "./database-types";
 import type {
   AttendanceRecord,
   AuditLog,
@@ -22,7 +18,12 @@ import type {
   WorkAndOutputLog,
 } from "../types/domain";
 
-export type { AppDatabase, BackendRequest, BackendResponse, FailedLoginAttempt } from "./database-types";
+export type {
+  AppDatabase,
+  BackendRequest,
+  BackendResponse,
+  FailedLoginAttempt,
+} from "./database-types";
 
 pg.types.setTypeParser(1082, (value: string) => value);
 pg.types.setTypeParser(1184, (value: string) => new Date(value).toISOString());
@@ -511,8 +512,7 @@ async function persistDatabase(
 
   for (const user of db.users) {
     const previous = baseline.users.find((item) => item.id === user.id);
-    const passwordChanged =
-      !previous || baseline.passwords[user.id] !== db.passwords[user.id];
+    const passwordChanged = !previous || baseline.passwords[user.id] !== db.passwords[user.id];
     const deactivated = previous?.is_active === true && user.is_active === false;
     if (previous && (passwordChanged || deactivated)) {
       await client.query("DELETE FROM sessions WHERE user_id = $1", [user.id]);

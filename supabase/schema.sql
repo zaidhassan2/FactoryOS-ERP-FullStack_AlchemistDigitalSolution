@@ -183,7 +183,10 @@ CREATE TABLE IF NOT EXISTS production_orders (
   created_by uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  completed_at timestamptz
+  completed_at timestamptz,
+  CONSTRAINT production_orders_due_after_created CHECK (
+    due_date >= (created_at AT TIME ZONE 'Asia/Karachi')::date
+  )
 );
 
 CREATE TABLE IF NOT EXISTS production_assignments (
@@ -209,7 +212,7 @@ CREATE TABLE IF NOT EXISTS work_and_output_logs (
   work_date date NOT NULL,
   hours_worked double precision NOT NULL CHECK (hours_worked > 0 AND hours_worked <= 24),
   target_quantity integer NOT NULL CHECK (target_quantity BETWEEN 1 AND 1000000),
-  units_completed integer NOT NULL CHECK (units_completed BETWEEN 0 AND 1000000),
+  units_completed integer NOT NULL CHECK (units_completed >= 1),
   notes text CHECK (notes IS NULL OR char_length(notes) <= 1000),
   status text NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted', 'approved', 'rejected')),
   rejection_reason text CHECK (rejection_reason IS NULL OR char_length(rejection_reason) BETWEEN 5 AND 500),
@@ -339,16 +342,53 @@ CREATE TABLE IF NOT EXISTS sessions (
   token_hash text NOT NULL UNIQUE CHECK (char_length(token_hash) = 64 AND token_hash ~ '^[0-9a-f]+$'),
   csrf_token text NOT NULL CHECK (char_length(csrf_token) >= 16),
   expires_at timestamptz NOT NULL,
+  last_seen_at timestamptz NOT NULL DEFAULT now(),
+  user_agent text CHECK (user_agent IS NULL OR char_length(user_agent) <= 300),
+  ip text CHECK (ip IS NULL OR char_length(ip) <= 64),
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS login_attempts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email text NOT NULL,
-  ip_address text,
+  ip text,
   success boolean NOT NULL DEFAULT false,
   attempted_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Idempotent column upgrades for databases created before these columns existed.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'login_attempts' AND column_name = 'ip_address'
+  ) AND NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'login_attempts' AND column_name = 'ip'
+  ) THEN
+    ALTER TABLE login_attempts RENAME COLUMN ip_address TO ip;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'sessions' AND column_name = 'last_seen_at'
+  ) THEN
+    ALTER TABLE sessions ADD COLUMN last_seen_at timestamptz NOT NULL DEFAULT now();
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'sessions' AND column_name = 'user_agent'
+  ) THEN
+    ALTER TABLE sessions ADD COLUMN user_agent text
+      CHECK (user_agent IS NULL OR char_length(user_agent) <= 300);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'sessions' AND column_name = 'ip'
+  ) THEN
+    ALTER TABLE sessions ADD COLUMN ip text CHECK (ip IS NULL OR char_length(ip) <= 64);
+  END IF;
+END;
+$$;
 
 CREATE TABLE IF NOT EXISTS audit_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -364,6 +404,17 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   details jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(details) = 'object'),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Idempotent constraint upgrades for databases created before these rules existed.
+ALTER TABLE work_and_output_logs DROP CONSTRAINT IF EXISTS work_and_output_logs_units_completed_check;
+ALTER TABLE work_and_output_logs
+  ADD CONSTRAINT work_and_output_logs_units_completed_check CHECK (units_completed >= 1);
+
+ALTER TABLE production_orders DROP CONSTRAINT IF EXISTS production_orders_due_after_created;
+ALTER TABLE production_orders
+  ADD CONSTRAINT production_orders_due_after_created CHECK (
+    due_date >= (created_at AT TIME ZONE 'Asia/Karachi')::date
+  );
 
 -- Indexes --------------------------------------------------------------------
 CREATE INDEX IF NOT EXISTS production_lines_department_idx ON production_lines (department_id);
@@ -424,6 +475,7 @@ CREATE INDEX IF NOT EXISTS line_issues_resolved_by_idx ON line_issues (resolved_
 CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions (expires_at);
 CREATE INDEX IF NOT EXISTS login_attempts_email_time_idx ON login_attempts (lower(email), attempted_at DESC);
+CREATE INDEX IF NOT EXISTS login_attempts_ip_time_idx ON login_attempts (ip, attempted_at DESC);
 CREATE INDEX IF NOT EXISTS login_attempts_attempted_at_idx ON login_attempts (attempted_at DESC);
 CREATE INDEX IF NOT EXISTS login_attempts_success_time_idx ON login_attempts (success, attempted_at DESC);
 CREATE INDEX IF NOT EXISTS audit_logs_created_at_idx ON audit_logs (created_at DESC);

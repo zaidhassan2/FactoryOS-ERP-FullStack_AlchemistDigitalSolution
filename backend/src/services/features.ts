@@ -954,10 +954,7 @@ function handleOrderDetail(context: FeatureRequestContext, orderId: string): Bac
   return ok(detail);
 }
 
-function handleUpdateOrderStatus(
-  context: FeatureRequestContext,
-  orderId: string,
-): BackendResponse {
+function handleUpdateOrderStatus(context: FeatureRequestContext, orderId: string): BackendResponse {
   const { request, db, user } = context;
   if (!ORDER_STATUS_ROLES.includes(user.role)) {
     return fail(403, "FORBIDDEN", "Only admins and department heads can update order status.");
@@ -1652,6 +1649,7 @@ function handleEscalateLineIssue(context: FeatureRequestContext, id: string): Ba
 
 function handleWorkerShift(context: FeatureRequestContext): BackendResponse {
   const { db, user } = context;
+  if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can view their shift.");
   const date = queryValue(context.request, "date") ?? todayDateOnly();
   const attendance = db.attendance_records.find(
     (record) => record.user_id === user.id && record.work_date === date,
@@ -1691,10 +1689,7 @@ function handleWorkerTasks(context: FeatureRequestContext): BackendResponse {
   return ok(paginate(items, page, pageSize));
 }
 
-function handleCompleteTask(
-  context: FeatureRequestContext,
-  assignmentId: string,
-): BackendResponse {
+function handleCompleteTask(context: FeatureRequestContext, assignmentId: string): BackendResponse {
   const { db, user } = context;
   if (user.role !== "worker") return fail(403, "FORBIDDEN", "Only workers can complete tasks.");
   const assignment = db.production_assignments.find((item) => item.id === assignmentId);
@@ -2782,10 +2777,7 @@ function handleCreateDispatchLog(context: FeatureRequestContext): BackendRespons
   return ok(toDispatchLogWithRelations(db, dispatch), 201);
 }
 
-function handleApproveMaterialRequest(
-  context: FeatureRequestContext,
-  id: string,
-): BackendResponse {
+function handleApproveMaterialRequest(context: FeatureRequestContext, id: string): BackendResponse {
   const { db, user } = context;
   if (!["inventory_manager", "admin"].includes(user.role)) {
     return fail(
@@ -2817,10 +2809,7 @@ function handleApproveMaterialRequest(
   return ok(mapMaterialRequest(db, request));
 }
 
-function handleRejectMaterialRequest(
-  context: FeatureRequestContext,
-  id: string,
-): BackendResponse {
+function handleRejectMaterialRequest(context: FeatureRequestContext, id: string): BackendResponse {
   const { request, db, user } = context;
   if (!["inventory_manager", "admin"].includes(user.role)) {
     return fail(
@@ -2856,10 +2845,7 @@ function handleRejectMaterialRequest(
   return ok(mapMaterialRequest(db, materialRequest));
 }
 
-function handleIssueMaterialRequest(
-  context: FeatureRequestContext,
-  id: string,
-): BackendResponse {
+function handleIssueMaterialRequest(context: FeatureRequestContext, id: string): BackendResponse {
   const { request, db, user } = context;
   if (!["inventory_manager", "admin"].includes(user.role)) {
     return fail(
