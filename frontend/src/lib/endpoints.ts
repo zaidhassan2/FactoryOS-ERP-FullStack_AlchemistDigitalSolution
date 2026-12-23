@@ -33,6 +33,8 @@ export const ENDPOINTS = {
     detail: (id: string) => `/users/${enc(id)}`,
     update: (id: string) => `/users/${enc(id)}`,
     deactivate: (id: string) => `/users/${enc(id)}/deactivate`,
+    reactivate: (id: string) => `/users/${enc(id)}/reactivate`,
+    resetPassword: (id: string) => `/users/${enc(id)}/reset-password`,
     activity: (id: string) => `/users/${enc(id)}/activity`,
     assignment: (id: string) => `/users/${enc(id)}/assignment`,
   },

@@ -8,6 +8,14 @@ import type {
   ProductSkuWithRelations,
   ProductionLineWithRelations,
 } from "@/types/domain";
+import type {
+  CreateDepartmentPayload,
+  CreateProductionLinePayload,
+  CreateSkuPayload,
+  UpdateDepartmentPayload,
+  UpdateProductionLinePayload,
+  UpdateSkuPayload,
+} from "@/lib/validation/admin";
 
 export interface ProductionLineListQuery {
   department_id?: string;
@@ -53,6 +61,40 @@ export const organizationService = {
         department_id: params.department_id,
         include_inactive: params.include_inactive ? true : undefined,
       },
+    });
+  },
+
+  createDepartment(payload: CreateDepartmentPayload): Promise<DepartmentWithRelations> {
+    return apiRequest<DepartmentWithRelations>("POST", ENDPOINTS.departments.create, {
+      body: payload,
+    });
+  },
+  updateDepartment(id: string, payload: UpdateDepartmentPayload): Promise<DepartmentWithRelations> {
+    return apiRequest<DepartmentWithRelations>("PATCH", ENDPOINTS.departments.update(id), {
+      body: payload,
+    });
+  },
+  createProductionLine(payload: CreateProductionLinePayload): Promise<ProductionLineWithRelations> {
+    return apiRequest<ProductionLineWithRelations>("POST", ENDPOINTS.lines.create, {
+      body: payload,
+    });
+  },
+  updateProductionLine(
+    id: string,
+    payload: UpdateProductionLinePayload,
+  ): Promise<ProductionLineWithRelations> {
+    return apiRequest<ProductionLineWithRelations>("PATCH", ENDPOINTS.lines.update(id), {
+      body: payload,
+    });
+  },
+  createSku(payload: CreateSkuPayload): Promise<ProductSkuWithRelations> {
+    return apiRequest<ProductSkuWithRelations>("POST", ENDPOINTS.skus.create, {
+      body: payload,
+    });
+  },
+  updateSku(id: string, payload: UpdateSkuPayload): Promise<ProductSkuWithRelations> {
+    return apiRequest<ProductSkuWithRelations>("PATCH", ENDPOINTS.skus.update(id), {
+      body: payload,
     });
   },
 };

@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
-import { format } from "date-fns";
 import type { RoleKey, Shift } from "@/types/domain";
 import { ROLE_LABELS } from "@/lib/rbac";
+import { formatPlantDate, formatPlantDateTime } from "@/lib/format";
 
 export function cn(...inputs: ClassValue[]): string {
   return clsx(inputs);
@@ -19,22 +19,16 @@ export function formatRoleLabel(role: RoleKey): string {
 }
 
 export function formatShift(shift: Shift | null): string {
-  if (!shift) return "Not assigned";
+  if (!shift) return "—";
   return `${shift.charAt(0).toUpperCase()}${shift.slice(1)} shift`;
 }
 
 export function formatDateTime(iso: string | null): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return format(date, "d MMM yyyy, HH:mm");
+  return formatPlantDateTime(iso);
 }
 
 export function formatDateOnly(isoDate: string | null): string {
-  if (!isoDate) return "—";
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return isoDate;
-  return format(date, "d MMM yyyy");
+  return formatPlantDate(isoDate);
 }
 
 export function sanitizeNextPath(next: string | null | undefined, fallback: string): string {

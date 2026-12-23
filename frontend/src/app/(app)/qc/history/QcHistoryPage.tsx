@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQcHistory } from "@/hooks/useQc";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
@@ -63,11 +65,26 @@ const columns: DataTableColumn<QcInspectionWithRelations>[] = [
 ];
 
 export function QcHistoryPage() {
-  const [page, setPage] = useState(1);
-  const [batch, setBatch] = useState("");
-  const [result, setResult] = useState<QcResult | "">("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const { searchParams, setParams, replaceAll } = useUrlParams();
+  const batch = searchParams.get("batch") ?? "";
+  const resultParam = searchParams.get("result") ?? "";
+  const result: QcResult | "" = ["passed", "hold_for_rework", "rejected"].includes(resultParam)
+    ? (resultParam as QcResult)
+    : "";
+  const dateFrom = searchParams.get("date_from") ?? "";
+  const dateTo = searchParams.get("date_to") ?? "";
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const [batchInput, setBatchInput] = useState(batch);
+  const debouncedBatch = useDebouncedValue(batchInput, 300);
+
+  useEffect(() => {
+    setBatchInput(batch);
+  }, [batch]);
+
+  useEffect(() => {
+    const normalized = debouncedBatch.trim();
+    if (normalized !== batch) setParams({ batch: normalized || undefined });
+  }, [debouncedBatch, batch, setParams]);
 
   const query = useQcHistory({
     page,
@@ -77,6 +94,11 @@ export function QcHistoryPage() {
     date_from: dateFrom || undefined,
     date_to: dateTo || undefined,
   });
+
+  function clearFilters() {
+    setBatchInput("");
+    replaceAll({});
+  }
 
   return (
     <div className="space-y-6">
@@ -88,22 +110,13 @@ export function QcHistoryPage() {
         activeFilterCount={
           (batch ? 1 : 0) + (result ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0)
         }
-        onReset={() => {
-          setBatch("");
-          setResult("");
-          setDateFrom("");
-          setDateTo("");
-          setPage(1);
-        }}
+        onReset={clearFilters}
       >
         <FormField label="Batch" htmlFor="qc-batch">
           <Input
             id="qc-batch"
-            value={batch}
-            onChange={(event) => {
-              setBatch(event.target.value);
-              setPage(1);
-            }}
+            value={batchInput}
+            onChange={(event) => setBatchInput(event.target.value)}
             placeholder="Batch code"
           />
         </FormField>
@@ -112,10 +125,7 @@ export function QcHistoryPage() {
           label="Result"
           id="qc-result"
           value={result}
-          onChange={(event) => {
-            setResult(event.target.value as QcResult | "");
-            setPage(1);
-          }}
+          onChange={(event) => setParams({ result: event.target.value || undefined })}
           options={[
             { value: "", label: "All results" },
             { value: "passed", label: "Passed" },
@@ -128,10 +138,8 @@ export function QcHistoryPage() {
             id="qc-from"
             type="date"
             value={dateFrom}
-            onChange={(event) => {
-              setDateFrom(event.target.value);
-              setPage(1);
-            }}
+            max={dateTo || undefined}
+            onChange={(event) => setParams({ date_from: event.target.value || undefined })}
           />
         </FormField>
         <FormField label="To" htmlFor="qc-to">
@@ -139,10 +147,8 @@ export function QcHistoryPage() {
             id="qc-to"
             type="date"
             value={dateTo}
-            onChange={(event) => {
-              setDateTo(event.target.value);
-              setPage(1);
-            }}
+            min={dateFrom || undefined}
+            onChange={(event) => setParams({ date_to: event.target.value || undefined })}
           />
         </FormField>
       </FilterBar>
@@ -162,7 +168,7 @@ export function QcHistoryPage() {
         totalPages={query.data?.total_pages ?? 0}
         total={query.data?.total ?? 0}
         pageSize={20}
-        onPageChange={setPage}
+        onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
       />
     </div>
   );

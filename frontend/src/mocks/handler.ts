@@ -3,7 +3,9 @@ import type { SessionUser } from "@/types/api";
 import type { MockDatabase, MockHandlerRequest, MockHandlerResponse } from "@/mocks/types";
 import { loadMockDatabase, resetMockDatabase, saveMockDatabase } from "@/mocks/store";
 import { handleFeatureRequest } from "@/mocks/features";
+import { handleAdminRequest, isAdminRoute } from "@/mocks/admin";
 import { MOCK_PASSWORD } from "@/mocks/seed";
+import { mockPasswordDigest } from "@/mocks/password";
 import { loginSchema, passwordChangePayloadSchema } from "@/lib/validation/auth";
 import { getHomeRoute, ROLE_KEYS, ROLE_LABELS } from "@/lib/rbac";
 import { MOCK_SESSION_COOKIE, readCookie, SESSION_MAX_AGE_SECONDS } from "@/lib/session";
@@ -185,7 +187,17 @@ export async function handleMockRequest(request: MockHandlerRequest): Promise<Mo
     const db = loadMockDatabase();
     const user = findUserByEmail(db, parsed.data.email);
     const storedPassword = user ? db.passwords[user.id] : undefined;
-    if (!user || !user.is_active || storedPassword !== parsed.data.password) {
+    if (!user || !user.is_active || storedPassword !== mockPasswordDigest(parsed.data.password)) {
+      if (!Array.isArray(db.failed_login_attempts)) db.failed_login_attempts = [];
+      db.failed_login_attempts.push({
+        id: crypto.randomUUID(),
+        email: parsed.data.email,
+        attempted_at: new Date().toISOString(),
+      });
+      if (db.failed_login_attempts.length > 200) {
+        db.failed_login_attempts.splice(0, db.failed_login_attempts.length - 200);
+      }
+      saveMockDatabase(db);
       return fail(401, "INVALID_CREDENTIALS", "Invalid email or password");
     }
     user.last_login_at = new Date().toISOString();
@@ -226,12 +238,12 @@ export async function handleMockRequest(request: MockHandlerRequest): Promise<Mo
         zonedFieldErrors(parsed.error.issues),
       );
     }
-    if (db.passwords[auth.user.id] !== parsed.data.current_password) {
+    if (db.passwords[auth.user.id] !== mockPasswordDigest(parsed.data.current_password)) {
       return fail(422, "INVALID_CURRENT_PASSWORD", "Current password is incorrect.", {
         current_password: "Current password is incorrect",
       });
     }
-    db.passwords[auth.user.id] = parsed.data.new_password;
+    db.passwords[auth.user.id] = mockPasswordDigest(parsed.data.new_password);
     auth.user.must_change_password = false;
     auth.user.updated_at = new Date().toISOString();
     saveMockDatabase(db);
@@ -277,7 +289,9 @@ export async function handleMockRequest(request: MockHandlerRequest): Promise<Mo
     path === "/departments" ||
     path.startsWith("/departments/") ||
     path === "/production-lines" ||
+    path.startsWith("/production-lines/") ||
     path === "/skus" ||
+    path.startsWith("/skus/") ||
     path === "/users" ||
     path.startsWith("/users/") ||
     path === "/production-orders" ||
@@ -308,6 +322,13 @@ export async function handleMockRequest(request: MockHandlerRequest): Promise<Mo
     const auth = await getAuthenticated(db);
     if (!auth) {
       return fail(401, "UNAUTHENTICATED", "Please sign in again.");
+    }
+    if (isAdminRoute(method, path)) {
+      return handleAdminRequest({
+        request,
+        db,
+        user: auth.user,
+      });
     }
     return handleFeatureRequest({
       request,

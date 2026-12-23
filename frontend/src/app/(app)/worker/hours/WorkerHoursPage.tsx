@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import {
@@ -61,7 +62,8 @@ const columns: DataTableColumn<AttendanceRecord>[] = [
 
 export function WorkerHoursPage() {
   const today = todayDateOnly();
-  const [page, setPage] = useState(1);
+  const { searchParams, setParams } = useUrlParams();
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const [manualOpen, setManualOpen] = useState(false);
   const [clockOutOpen, setClockOutOpen] = useState(false);
   const [breakMinutes, setBreakMinutes] = useState("0");
@@ -206,7 +208,7 @@ export function WorkerHoursPage() {
         totalPages={attendanceQuery.data?.total_pages ?? 0}
         total={attendanceQuery.data?.total ?? 0}
         pageSize={20}
-        onPageChange={setPage}
+        onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
       />
 
       <Modal

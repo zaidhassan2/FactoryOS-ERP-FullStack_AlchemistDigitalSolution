@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { AlertCircle, ArrowLeft, Clock3, FlaskConical, ShieldAlert } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ImageSlot } from "@/components/ImageSlot";
@@ -51,6 +50,7 @@ export function LoginForm({ reason, nextPath }: LoginFormProps) {
     handleSubmit,
     setValue,
     setError,
+    setFocus,
     clearErrors,
     formState: { errors },
   } = useForm<LoginFormValues>({
@@ -69,7 +69,6 @@ export function LoginForm({ reason, nextPath }: LoginFormProps) {
     setSubmitError(null);
     login.mutate(values, {
       onSuccess: (data) => {
-        toast.success(`Welcome back, ${data.user.full_name.split(" ")[0]}`);
         const destination = resolveDestination(data.user, nextPath);
         router.replace(destination);
         router.refresh();
@@ -78,20 +77,23 @@ export function LoginForm({ reason, nextPath }: LoginFormProps) {
         const message = getErrorMessage(error);
         setSubmitError(message);
         const fieldErrors = getFieldErrors(error);
-        let mapped = false;
+        let firstField: "email" | "password" | null = null;
         if (fieldErrors.email) {
           setError("email", { type: "server", message: fieldErrors.email });
-          mapped = true;
+          firstField = "email";
         }
         if (fieldErrors.password) {
           setError("password", {
             type: "server",
             message: fieldErrors.password,
           });
-          mapped = true;
+          if (!firstField) firstField = "password";
         }
-        if (!mapped) {
-          toast.error(message);
+        if (firstField) {
+          setSubmitError(null);
+          setFocus(firstField);
+        } else {
+          setSubmitError(message);
         }
       },
     });

@@ -12,6 +12,7 @@ import {
   useCreateAssignment,
 } from "@/hooks/useSupervisor";
 import { useOrders } from "@/hooks/useOrders";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { todayDateOnly } from "@/lib/dates";
 import {
   createAssignmentFormSchema,
@@ -72,7 +73,8 @@ export function SupervisorAssignmentsPage() {
   const user = useSession().data;
   const linesQuery = useSupervisorLines();
   const lineId = user?.line_id ?? linesQuery.data?.items[0]?.id ?? "";
-  const [page, setPage] = useState(1);
+  const { searchParams, setParams } = useUrlParams();
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const [open, setOpen] = useState(false);
   const assignments = useAssignments({ page, page_size: 20 });
   const team = useLineTeam(lineId, todayDateOnly(), undefined, {
@@ -146,7 +148,7 @@ export function SupervisorAssignmentsPage() {
         totalPages={assignments.data?.total_pages ?? 0}
         total={assignments.data?.total ?? 0}
         pageSize={20}
-        onPageChange={setPage}
+        onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
       />
       <Modal
         open={open}

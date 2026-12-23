@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useInventoryItems, useReceiveSupply } from "@/hooks/useInventory";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import {
   receiveSupplyFormSchema,
   type ReceiveSupplyFormValues,
@@ -175,16 +177,29 @@ const actionColumn: DataTableColumn<InventoryItemWithRelations> = {
 };
 
 export function InventoryStockPage() {
-  const [tab, setTab] = useState<"raw" | "finished">("raw");
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [lowStock, setLowStock] = useState(false);
+  const { searchParams, setParams } = useUrlParams();
+  const tabParam = searchParams.get("tab");
+  const tab: "raw" | "finished" = tabParam === "finished" ? "finished" : "raw";
+  const q = searchParams.get("q") ?? "";
+  const lowStock = searchParams.get("low_stock") === "1";
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const [searchInput, setSearchInput] = useState(q);
+  const debouncedSearch = useDebouncedValue(searchInput, 300);
+
+  useEffect(() => {
+    setSearchInput(q);
+  }, [q]);
+
+  useEffect(() => {
+    const normalized = debouncedSearch.trim();
+    if (normalized !== q) setParams({ q: normalized || undefined });
+  }, [debouncedSearch, q, setParams]);
 
   const query = useInventoryItems({
     page,
     page_size: 20,
     item_type: tab === "raw" ? "raw_material" : "finished_good",
-    search: search || undefined,
+    search: q || undefined,
     low_stock: lowStock || undefined,
   });
 
@@ -199,10 +214,7 @@ export function InventoryStockPage() {
           { key: "finished", label: "Finished goods" },
         ]}
         activeKey={tab}
-        onChange={(key) => {
-          setTab(key as "raw" | "finished");
-          setPage(1);
-        }}
+        onChange={(key) => setParams({ tab: key === "raw" ? undefined : key })}
         ariaLabel="Stock types"
         variant="pill"
       />
@@ -210,11 +222,8 @@ export function InventoryStockPage() {
         <FormField label="Search" htmlFor="stock-search">
           <Input
             id="stock-search"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
             placeholder="Name, code, or location"
             className="max-w-xs"
           />
@@ -223,10 +232,7 @@ export function InventoryStockPage() {
           <input
             type="checkbox"
             checked={lowStock}
-            onChange={(event) => {
-              setLowStock(event.target.checked);
-              setPage(1);
-            }}
+            onChange={(event) => setParams({ low_stock: event.target.checked ? "1" : undefined })}
             className="h-4 w-4 rounded border-[#1A1A1A]/20"
           />
           Low stock only
@@ -252,7 +258,7 @@ export function InventoryStockPage() {
         totalPages={query.data?.total_pages ?? 0}
         total={query.data?.total ?? 0}
         pageSize={20}
-        onPageChange={setPage}
+        onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
       />
     </div>
   );

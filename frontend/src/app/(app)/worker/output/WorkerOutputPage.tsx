@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useWorkerTasks, useWorkerSubmissions, useCreateWorkLog } from "@/hooks/useWorker";
@@ -74,7 +75,8 @@ const columns: DataTableColumn<WorkLogWithRelations & { qc_result: string | null
 
 export function WorkerOutputPage() {
   const today = todayDateOnly();
-  const [page, setPage] = useState(1);
+  const { searchParams, setParams } = useUrlParams();
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const [formOpen, setFormOpen] = useState(false);
 
   const submissionsQuery = useWorkerSubmissions({ page, page_size: 20 });
@@ -175,7 +177,7 @@ export function WorkerOutputPage() {
         totalPages={submissionsQuery.data?.total_pages ?? 0}
         total={submissionsQuery.data?.total ?? 0}
         pageSize={20}
-        onPageChange={setPage}
+        onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
       />
 
       <Modal

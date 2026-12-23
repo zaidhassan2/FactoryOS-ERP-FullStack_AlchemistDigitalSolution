@@ -26,6 +26,7 @@ import {
   type CreateLineIssuePayload,
 } from "@/lib/validation/supervisor";
 import type { EscalateLineIssueRequest } from "@/types/api";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { applyServerFieldErrors } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api-error";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -533,16 +534,19 @@ function IssueForm({ lineId }: { lineId: string }) {
 
 export function SupervisorRequestsPage() {
   const user = useSession().data;
-  const [tab, setTab] = useState<"materials" | "issues">("materials");
-  const [materialPage, setMaterialPage] = useState(1);
-  const [issuePage, setIssuePage] = useState(1);
+  const { searchParams, setParams } = useUrlParams();
+  const tab: "materials" | "issues" = searchParams.get("tab") === "issues" ? "issues" : "materials";
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const linesQuery = useSupervisorLines();
   const lineId = user?.line_id ?? linesQuery.data?.items[0]?.id ?? "";
   const materials = useSupervisorMaterialRequests({
-    page: materialPage,
+    page: tab === "materials" ? page : 1,
     page_size: 20,
   });
-  const issues = useSupervisorLineIssues({ page: issuePage, page_size: 20 });
+  const issues = useSupervisorLineIssues({
+    page: tab === "issues" ? page : 1,
+    page_size: 20,
+  });
   const materialActionColumns: DataTableColumn<MaterialRequestWithRelations>[] = [
     ...materialColumns,
     { key: "actions", header: "", render: () => null },
@@ -571,7 +575,7 @@ export function SupervisorRequestsPage() {
           { key: "issues", label: "Line issues" },
         ]}
         activeKey={tab}
-        onChange={(key) => setTab(key as "materials" | "issues")}
+        onChange={(key) => setParams({ tab: key === "materials" ? undefined : key })}
         ariaLabel="Request types"
         variant="pill"
       />
@@ -589,11 +593,11 @@ export function SupervisorRequestsPage() {
             caption="Material requests"
           />
           <Pagination
-            page={materialPage}
+            page={page}
             totalPages={materials.data?.total_pages ?? 0}
             total={materials.data?.total ?? 0}
             pageSize={20}
-            onPageChange={setMaterialPage}
+            onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
           />
         </>
       ) : (
@@ -610,11 +614,11 @@ export function SupervisorRequestsPage() {
             caption="Line issues"
           />
           <Pagination
-            page={issuePage}
+            page={page}
             totalPages={issues.data?.total_pages ?? 0}
             total={issues.data?.total ?? 0}
             pageSize={20}
-            onPageChange={setIssuePage}
+            onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
           />
         </>
       )}

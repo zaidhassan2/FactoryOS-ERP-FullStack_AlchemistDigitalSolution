@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { useSession } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import { useDepartments } from "@/hooks/useOrganization";
 import { useOrders } from "@/hooks/useOrders";
 import { ORDER_STATUS_LABELS } from "@/lib/status";
@@ -26,21 +27,12 @@ import { ImageSlot } from "@/components/ImageSlot";
 const PAGE_SIZE = 10;
 const SORT_FIELDS: readonly OrderSortField[] = ["created_at", "due_date", "batch_code", "status"];
 
-interface FiltersState {
-  search: string;
-  status: OrderStatus | "";
-  departmentId: string;
-  from: string;
-  to: string;
-}
-
-const EMPTY_FILTERS: FiltersState = {
-  search: "",
-  status: "",
-  departmentId: "",
-  from: "",
-  to: "",
-};
+const KNOWN_ORDER_STATUSES: readonly OrderStatus[] = [
+  "pending",
+  "in_progress",
+  "completed",
+  "cancelled",
+];
 
 const STATUS_OPTIONS: SelectOption[] = [
   { value: "", label: "All statuses" },
@@ -182,55 +174,67 @@ export function OrdersListPage() {
   const role = user?.role;
   const canCreate = role ? can(role, "orders.create") : false;
   const showDepartmentFilter = role === "admin" || role === "plant_manager";
+  const { searchParams, setParams, replaceAll } = useUrlParams();
+
+  const q = searchParams.get("q") ?? "";
+  const statusParam = searchParams.get("status") ?? "";
+  const status: OrderStatus | "" = (KNOWN_ORDER_STATUSES as readonly string[]).includes(statusParam)
+    ? (statusParam as OrderStatus)
+    : "";
+  const departmentId = searchParams.get("department_id") ?? "";
+  const from = searchParams.get("date_from") ?? "";
+  const to = searchParams.get("date_to") ?? "";
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const sortParam = searchParams.get("sort") ?? "";
+  const sortKey = (SORT_FIELDS as readonly string[]).includes(sortParam)
+    ? (sortParam as OrderSortField)
+    : null;
+  const sort: TableSort | null = sortKey
+    ? { key: sortKey, order: searchParams.get("order") === "desc" ? "desc" : "asc" }
+    : null;
+
+  const [searchInput, setSearchInput] = useState(q);
+  const debouncedSearch = useDebouncedValue(searchInput, 300);
 
   const departmentsQuery = useDepartments(false, {
     enabled: showDepartmentFilter,
   });
 
-  const [filters, setFilters] = useState<FiltersState>(EMPTY_FILTERS);
-  const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<TableSort | null>(null);
-  const debouncedSearch = useDebouncedValue(filters.search, 300);
+  useEffect(() => {
+    setSearchInput(q);
+  }, [q]);
 
-  function updateFilters(patch: Partial<FiltersState>) {
-    setFilters((previous) => ({ ...previous, ...patch }));
-    setPage(1);
-  }
+  useEffect(() => {
+    const normalized = debouncedSearch.trim();
+    if (normalized !== q) setParams({ q: normalized || undefined });
+  }, [debouncedSearch, q, setParams]);
 
   function clearFilters() {
-    setFilters(EMPTY_FILTERS);
-    setPage(1);
+    setSearchInput("");
+    replaceAll({});
   }
 
   function handleSortChange(key: string) {
     if (!(SORT_FIELDS as readonly string[]).includes(key)) return;
-    setPage(1);
-    setSort((previous) => {
-      if (previous?.key === key) {
-        return { key, order: previous.order === "asc" ? "desc" : "asc" };
-      }
-      return { key, order: "asc" };
-    });
+    const nextOrder = sort?.key === key ? (sort.order === "asc" ? "desc" : "asc") : "asc";
+    setParams({ sort: key, order: nextOrder });
   }
 
-  const invalidDateRange = Boolean(filters.from && filters.to && filters.from > filters.to);
+  const invalidDateRange = Boolean(from && to && from > to);
   const activeDateRange = invalidDateRange
     ? { from: undefined, to: undefined }
-    : { from: filters.from || undefined, to: filters.to || undefined };
+    : { from: from || undefined, to: to || undefined };
 
   const query = {
     page,
     page_size: PAGE_SIZE,
-    search: debouncedSearch.trim() || undefined,
-    status: filters.status || undefined,
-    department_id: showDepartmentFilter && filters.departmentId ? filters.departmentId : undefined,
+    search: q.trim() || undefined,
+    status: status || undefined,
+    department_id: showDepartmentFilter && departmentId ? departmentId : undefined,
     date_from: activeDateRange.from,
     date_to: activeDateRange.to,
     date_field: activeDateRange.from || activeDateRange.to ? ("due_date" as const) : undefined,
-    sort:
-      sort && (SORT_FIELDS as readonly string[]).includes(sort.key)
-        ? (sort.key as OrderSortField)
-        : undefined,
+    sort: sort ? (sort.key as OrderSortField) : undefined,
     order: sort?.order,
   };
 
@@ -238,10 +242,10 @@ export function OrdersListPage() {
   const orders = ordersQuery.data?.items ?? [];
 
   const activeFilterCount = [
-    filters.search.trim() ? 1 : 0,
-    filters.status ? 1 : 0,
-    showDepartmentFilter && filters.departmentId ? 1 : 0,
-    filters.from || filters.to ? 1 : 0,
+    q.trim() ? 1 : 0,
+    status ? 1 : 0,
+    showDepartmentFilter && departmentId ? 1 : 0,
+    from || to ? 1 : 0,
   ].reduce((total, active) => total + active, 0);
 
   const departmentOptions: SelectOption[] = [
@@ -290,8 +294,8 @@ export function OrdersListPage() {
               id="orders-search"
               type="search"
               placeholder="Order #, batch, SKU…"
-              value={filters.search}
-              onChange={(event) => updateFilters({ search: event.target.value })}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
               aria-describedby={formFieldDescribedBy("orders-search")}
             />
           </FormField>
@@ -299,8 +303,8 @@ export function OrdersListPage() {
             id="orders-status"
             label="Status"
             options={STATUS_OPTIONS}
-            value={filters.status}
-            onChange={(event) => updateFilters({ status: event.target.value as OrderStatus | "" })}
+            value={status}
+            onChange={(event) => setParams({ status: event.target.value || undefined })}
             containerClassName="w-full sm:w-44"
           />
           {showDepartmentFilter && (
@@ -308,8 +312,8 @@ export function OrdersListPage() {
               id="orders-department"
               label="Department"
               options={departmentOptions}
-              value={filters.departmentId}
-              onChange={(event) => updateFilters({ departmentId: event.target.value })}
+              value={departmentId}
+              onChange={(event) => setParams({ department_id: event.target.value || undefined })}
               containerClassName="w-full sm:w-48"
               disabled={departmentsQuery.isLoading}
               placeholder={undefined}
@@ -318,9 +322,14 @@ export function OrdersListPage() {
           <DateRangeFilter
             label="Due date"
             idPrefix="orders-due"
-            from={filters.from}
-            to={filters.to}
-            onChange={(value) => updateFilters({ from: value.from, to: value.to })}
+            from={from}
+            to={to}
+            onChange={(value) =>
+              setParams({
+                date_from: value.from || undefined,
+                date_to: value.to || undefined,
+              })
+            }
             className="w-full sm:w-auto"
           />
         </FilterBar>
@@ -355,7 +364,7 @@ export function OrdersListPage() {
             totalPages={ordersQuery.data.total_pages}
             total={ordersQuery.data.total}
             pageSize={ordersQuery.data.page_size}
-            onPageChange={setPage}
+            onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
           />
         )}
       </div>

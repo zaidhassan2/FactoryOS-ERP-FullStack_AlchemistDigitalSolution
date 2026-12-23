@@ -1,5 +1,8 @@
+"use client";
+
+import Image from "next/image";
 import { getImageSlot } from "@/data/imageSlots";
-import { ImageSlot } from "@/components/ImageSlot";
+import { useImageSlotAsset } from "@/hooks/useImageSlotAsset";
 import { cn, getInitials } from "@/lib/utils";
 
 interface UserAvatarProps {
@@ -16,14 +19,26 @@ const SIZE_CLASSES: Record<"sm" | "md" | "lg", string> = {
 
 export function UserAvatar({ name, size = "md", className }: UserAvatarProps) {
   const slot = getImageSlot("user-avatar");
-  if (slot.src) {
+  const { url, available, markUnavailable } = useImageSlotAsset("user-avatar");
+  if (available) {
     return (
-      <ImageSlot
-        id="user-avatar"
-        aspect="1:1"
-        className={cn("shrink-0 rounded-full", SIZE_CLASSES[size], className)}
-        sizes="48px"
-      />
+      <span
+        className={cn(
+          "relative inline-block shrink-0 overflow-hidden rounded-full bg-[#D8D2C4]/40",
+          SIZE_CLASSES[size],
+          className,
+        )}
+      >
+        <Image
+          src={url}
+          alt={slot.alt}
+          fill
+          unoptimized
+          sizes="48px"
+          className="object-cover"
+          onError={markUnavailable}
+        />
+      </span>
     );
   }
   return (

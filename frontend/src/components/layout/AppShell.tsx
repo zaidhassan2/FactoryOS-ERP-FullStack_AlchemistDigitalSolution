@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, Loader2, LogOut, Menu, UserRound } from "lucide-react";
+import { ChevronDown, Loader2, LogOut, Menu, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useLogout, useSession } from "@/hooks/useAuth";
 import { ROLE_LABELS } from "@/lib/rbac";
@@ -17,8 +17,6 @@ import { Drawer } from "@/components/ui/Drawer";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageSkeleton, Skeleton } from "@/components/ui/Skeletons";
 import type { SessionUser } from "@/types/api";
-
-const SIDEBAR_STORAGE_KEY = "factoryos_sidebar_collapsed";
 
 function UserMenu({ user }: { user: SessionUser }) {
   const [open, setOpen] = useState(false);
@@ -166,15 +164,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
-      if (saved === "true") setCollapsed(true);
-    } catch {
-      // Ignore unavailable storage; default expanded stays.
-    }
-  }, []);
-
-  useEffect(() => {
     setMobileNavOpen(false);
   }, [pathname]);
 
@@ -185,15 +174,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [session.data, pathname, router]);
 
   function toggleCollapsed() {
-    setCollapsed((previous) => {
-      const next = !previous;
-      try {
-        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage errors; collapse still applies for this session.
-      }
-      return next;
-    });
+    setCollapsed((previous) => !previous);
   }
 
   if (session.isLoading) {
@@ -216,6 +197,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const user = session.data;
   const isForcedRedirect = user.must_change_password && pathname !== "/account";
+  const showAdminCrossRoleBanner = user.role === "admin" && !pathname.startsWith("/admin");
 
   return (
     <div className="min-h-screen lg:flex">
@@ -267,6 +249,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main id="main-content" className="min-w-0 flex-1">
           <div className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+            {showAdminCrossRoleBanner && !isForcedRedirect && (
+              <div
+                role="status"
+                className="mb-4 inline-flex max-w-full items-center gap-2 rounded-full border border-[#1A1A1A]/10 bg-white/45 px-3 py-1.5 text-xs font-light text-[#666157]"
+              >
+                <ShieldCheck
+                  className="h-3.5 w-3.5 shrink-0"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+                <span>Viewing as admin — this is a cross-role page.</span>
+              </div>
+            )}
             {isForcedRedirect ? <PageSkeleton /> : children}
           </div>
         </main>

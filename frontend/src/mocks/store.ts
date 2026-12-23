@@ -1,7 +1,7 @@
 import type { MockDatabase } from "@/mocks/types";
 import { createSeedDatabase } from "@/mocks/seed";
 
-const STORAGE_KEY = "factoryos_mock_db_v1";
+const STORAGE_KEY = "factoryos_mock_db_v2";
 
 function isDatabase(value: unknown): value is MockDatabase {
   if (typeof value !== "object" || value === null) return false;
@@ -15,6 +15,18 @@ function isDatabase(value: unknown): value is MockDatabase {
   );
 }
 
+function normalizeDatabase(database: MockDatabase): MockDatabase {
+  for (const department of database.departments) {
+    if (typeof department.is_active !== "boolean") {
+      department.is_active = true;
+    }
+  }
+  if (!Array.isArray(database.failed_login_attempts)) {
+    database.failed_login_attempts = [];
+  }
+  return database;
+}
+
 export function loadMockDatabase(): MockDatabase {
   if (typeof window === "undefined") {
     return createSeedDatabase();
@@ -23,7 +35,7 @@ export function loadMockDatabase(): MockDatabase {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
-      if (isDatabase(parsed)) return parsed;
+      if (isDatabase(parsed)) return normalizeDatabase(parsed);
     }
   } catch {
     // Fall through to a fresh seed if storage is unavailable or corrupt.

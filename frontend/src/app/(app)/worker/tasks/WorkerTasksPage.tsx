@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { toast } from "sonner";
 import { useWorkerTasks, useCompleteTask } from "@/hooks/useWorker";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -12,6 +11,7 @@ import { Select } from "@/components/ui/Select";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { formatDateTime } from "@/lib/utils";
 import { getErrorMessage } from "@/lib/api-error";
+import { useUrlParams } from "@/hooks/useUrlParams";
 import type { ProductionAssignmentWithRelations, AssignmentStatus } from "@/types/domain";
 
 const columns: DataTableColumn<ProductionAssignmentWithRelations>[] = [
@@ -80,8 +80,17 @@ const actionColumn: DataTableColumn<ProductionAssignmentWithRelations> = {
 };
 
 export function WorkerTasksPage() {
-  const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<AssignmentStatus | "">("assigned");
+  const { searchParams, setParams, replaceAll } = useUrlParams();
+  const statusParam = searchParams.get("status");
+  const status: AssignmentStatus | "" =
+    statusParam === null
+      ? "assigned"
+      : statusParam === "all"
+        ? ""
+        : ["assigned", "done", "cancelled"].includes(statusParam)
+          ? (statusParam as AssignmentStatus)
+          : "";
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const query = useWorkerTasks({
     page,
     page_size: 20,
@@ -92,22 +101,15 @@ export function WorkerTasksPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="My tasks" description="Production assignments on your line." />
-      <FilterBar
-        activeFilterCount={status ? 1 : 0}
-        onReset={() => {
-          setStatus("");
-          setPage(1);
-        }}
-      >
+      <FilterBar activeFilterCount={status ? 1 : 0} onReset={() => replaceAll({})}>
         <Select
           hideLabel
           label="Filter by status"
           id="task-status"
           value={status}
-          onChange={(event) => {
-            setStatus(event.target.value as AssignmentStatus | "");
-            setPage(1);
-          }}
+          onChange={(event) =>
+            setParams({ status: event.target.value === "" ? "all" : event.target.value })
+          }
           options={[
             { value: "", label: "All statuses" },
             { value: "assigned", label: "Assigned" },
@@ -132,7 +134,7 @@ export function WorkerTasksPage() {
         totalPages={query.data?.total_pages ?? 0}
         total={query.data?.total ?? 0}
         pageSize={20}
-        onPageChange={setPage}
+        onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
       />
     </div>
   );
