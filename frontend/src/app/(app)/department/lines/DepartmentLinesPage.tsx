@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useSession } from "@/hooks/useAuth";
 import {
+  useDepartments,
   useDepartmentLines,
   useDepartmentPeople,
   useDepartmentLineIssues,
@@ -262,7 +263,12 @@ export function DepartmentLinesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const user = session.data;
-  const departmentId = user?.department_id ?? undefined;
+  const departmentsQuery = useDepartments();
+  const deptParam = searchParams.get("dept") ?? "";
+  const departmentId =
+    user?.department_id ??
+    departmentsQuery.data?.items.find((item) => item.id === deptParam)?.id ??
+    departmentsQuery.data?.items[0]?.id;
   const date = todayDateOnly();
 
   const tab = (searchParams.get("tab") as TabKey) || "lines";
@@ -438,7 +444,13 @@ export function DepartmentLinesPage() {
     },
   ];
 
-  if (session.isLoading || linesQuery.isLoading || peopleQuery.isLoading || issuesQuery.isLoading) {
+  if (
+    session.isLoading ||
+    linesQuery.isLoading ||
+    peopleQuery.isLoading ||
+    issuesQuery.isLoading ||
+    (!user?.department_id && departmentsQuery.isLoading)
+  ) {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -456,7 +468,12 @@ export function DepartmentLinesPage() {
     );
   }
 
-  if (linesQuery.error || peopleQuery.error || issuesQuery.error) {
+  if (
+    linesQuery.error ||
+    peopleQuery.error ||
+    issuesQuery.error ||
+    (!user?.department_id && departmentsQuery.error)
+  ) {
     return (
       <div className="glass-card rounded-3xl p-8">
         <ErrorState
@@ -476,6 +493,22 @@ export function DepartmentLinesPage() {
       <PageHeader
         title="Lines & People"
         description="Manage production lines, staff assignments, and escalated issues."
+        actions={
+          !user?.department_id ? (
+            <div className="w-56">
+              <Select
+                label="Department"
+                hideLabel
+                value={departmentId ?? ""}
+                onChange={(event) => setParam("dept", event.target.value)}
+                options={(departmentsQuery.data?.items ?? []).map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                }))}
+              />
+            </div>
+          ) : undefined
+        }
       />
 
       <Tabs tabs={TABS} activeKey={tab} onChange={setTab} ariaLabel="Department sections" />

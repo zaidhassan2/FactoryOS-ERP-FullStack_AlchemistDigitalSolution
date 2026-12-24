@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ArrowRight, ClipboardCheck, Factory, Package, TriangleAlert, Users } from "lucide-react";
 import { useSession } from "@/hooks/useAuth";
-import { useDepartmentOverview, useDepartmentLines } from "@/hooks/useDepartment";
+import {
+  useDepartments,
+  useDepartmentOverview,
+  useDepartmentLines,
+} from "@/hooks/useDepartment";
 import { addDaysDateOnly, todayDateOnly } from "@/lib/dates";
 import { formatDateOnly } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -52,7 +56,12 @@ export function DepartmentDashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const user = session.data;
-  const departmentId = user?.department_id ?? undefined;
+  const departmentsQuery = useDepartments();
+  const deptParam = searchParams.get("dept") ?? "";
+  const departmentId =
+    user?.department_id ??
+    departmentsQuery.data?.items.find((item) => item.id === deptParam)?.id ??
+    departmentsQuery.data?.items[0]?.id;
   const today = todayDateOnly();
 
   const dateFrom = searchParams.get("date_from") ?? addDaysDateOnly(today, -6);
@@ -82,7 +91,11 @@ export function DepartmentDashboard() {
     (searchParams.get("date_to") ? 1 : 0) +
     (searchParams.get("line_id") ? 1 : 0);
 
-  if (session.isLoading || overviewQuery.isLoading) {
+  if (
+    session.isLoading ||
+    overviewQuery.isLoading ||
+    (!user?.department_id && departmentsQuery.isLoading)
+  ) {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -146,6 +159,20 @@ export function DepartmentDashboard() {
         activeFilterCount={activeFilterCount}
         onReset={() => router.replace("/department", { scroll: false })}
       >
+        {!user?.department_id && (
+          <div className="w-full sm:w-56">
+            <Select
+              label="Department"
+              hideLabel
+              value={departmentId ?? ""}
+              onChange={(event) => updateParams({ dept: event.target.value || null })}
+              options={(departmentsQuery.data?.items ?? []).map((item) => ({
+                value: item.id,
+                label: item.name,
+              }))}
+            />
+          </div>
+        )}
         <DateRangeFilter
           from={dateFrom}
           to={dateTo}
